@@ -70,12 +70,12 @@ export const defaultLandingContent = {
 
   contact: {
     email: 'zicabofficial@gmail.com',
-    whatsapp: '918904343123',
-    whatsappDisplay: '+91 8904343123',
+    whatsapp: '918866655040',
+    whatsappDisplay: '+91 88666 55040',
     // No toll-free line yet. Every "call us" link dials this field, so it holds
     // the business number; tollFreeLive stays false, which keeps the toll-free
     // IVR banner on the contact page hidden until a real line exists.
-    tollFree: '+91 8904343123',
+    tollFree: '+91 88666 55040',
     tollFreeLive: false,
     address: 'Office No 13, Grand Majestic Mall, Gandhinagar, Bengaluru - 560009',
     addressShort: 'Office No 13, Grand Majestic Mall, Gandhinagar, Bengaluru',
@@ -153,7 +153,7 @@ export const defaultLandingContent = {
     foundersTag: 'Leadership',
     foundersHeading: 'Meet the Founder',
     founders: [
-      { name: 'Shamsher Mohammed', role: 'Founder & CEO', photo: '', bio: '', linkedin: '' },
+      { name: 'Keval Kathiriya', role: 'Founder & CEO', photo: '', bio: '', linkedin: '' },
     ],
     pillarsHeading: 'The Pillars of Ferrido',
     pillars: [
