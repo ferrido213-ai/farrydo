@@ -66,7 +66,7 @@ export const LANDING_FALLBACK = {
   ],
 
   contact: {
-    email: 'zicabofficial@gmail.com',
+    email: 'ferrido213@gmail.com',
     whatsapp: '918866655040',
     whatsappDisplay: '+91 88666 55040',
     // No toll-free line yet. Every "call us" link dials this field, so it holds
