@@ -153,7 +153,7 @@ export const defaultLandingContent = {
     foundersTag: 'Leadership',
     foundersHeading: 'Meet the Founder',
     founders: [
-      { name: 'Keval Kathiriya', role: 'Founder & CEO', photo: '', bio: '', linkedin: '' },
+      { name: 'Abhishek Sojitra', role: 'Founder & CEO', photo: '', bio: '', linkedin: '' },
     ],
     pillarsHeading: 'The Pillars of Ferrido',
     pillars: [
