@@ -496,27 +496,35 @@ const SetPrices = ({ mode }) => {
       return;
     }
 
-    try {
-      const responses = await Promise.all(groupedIds.map((id) => adminService.deleteSetPrice(id)));
-      const hasFailure = responses.some((response) => !response?.data?.success);
-      if (!hasFailure) {
-        setPrizes((previous) =>
-          previous.filter((item) => {
-            const itemIds = Array.isArray(item?.grouped_ids) && item.grouped_ids.length > 0
-              ? item.grouped_ids
-              : [item?.id || item?._id || ''].filter(Boolean);
-            return !itemIds.some((id) => groupedIds.includes(String(id)));
-          }),
-        );
-        fetchInitialData();
-        return;
-      }
+    // A request that resolves has deleted its rule. The response body is already
+    // unwrapped by the axios interceptor, so it must not be read for `success`.
+    // A rule that is already gone counts as deleted too.
+    const results = await Promise.allSettled(groupedIds.map((id) => adminService.deleteSetPrice(id)));
+    const failures = results
+      .filter((result) => result.status === 'rejected')
+      .map((result) => result.reason)
+      .filter((reason) => !(reason?.status === 404 && reason?.message === 'Set Price not found'));
 
-      alert('Failed to delete one or more grouped pricing rules.');
-    } catch (error) {
-      console.error('Delete set price error:', error);
-      alert(error?.response?.data?.message || 'Failed to delete pricing rule.');
+    if (failures.length === 0) {
+      setPrizes((previous) =>
+        previous.filter((item) => {
+          const itemIds = Array.isArray(item?.grouped_ids) && item.grouped_ids.length > 0
+            ? item.grouped_ids
+            : [item?.id || item?._id || ''].filter(Boolean);
+          return !itemIds.some((id) => groupedIds.includes(String(id)));
+        }),
+      );
+      alert('Pricing rule deleted successfully.');
+    } else {
+      console.error('Delete set price error:', failures);
+      const reason = failures[0]?.message || 'Failed to delete pricing rule.';
+      alert(groupedIds.length > 1
+        ? `${failures.length} of ${groupedIds.length} grouped pricing rules could not be deleted. ${reason}`
+        : reason);
     }
+
+    // Always reload, so a partial delete shows what is really left.
+    fetchInitialData();
   };
 
   return (
