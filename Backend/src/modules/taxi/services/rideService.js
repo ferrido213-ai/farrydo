@@ -355,26 +355,10 @@ const processCompletedDriverReferralReward = async (ride) => {
 const normalizeAddress = (value = '') => String(value || '').trim();
 const generateRideOtp = () => String(Math.floor(1000 + Math.random() * 9000));
 
-/// The rider's ride OTP: the same four digits for every trip they take.
-///
-/// Kept on the account and resolved once. A rider who already has rides keeps
-/// the code from their most recent one, so a code a driver has already been
-/// given does not change underneath them.
-const resolveRiderOtp = async (user) => {
-  if (/^\d{4}$/.test(String(user.rideOtp || ''))) {
-    return String(user.rideOtp);
-  }
-
-  const previous = await Ride.findOne({ userId: user._id, otp: /^\d{4}$/ })
-    .sort({ createdAt: -1 })
-    .select('otp')
-    .lean();
-
-  const otp = previous?.otp || generateRideOtp();
-  user.rideOtp = otp;
-  await User.updateOne({ _id: user._id }, { $set: { rideOtp: otp } });
-  return otp;
-};
+/// A fresh four-digit ride OTP for every booking. It is stored on the ride
+/// itself, so a driver can only start the trip they were assigned.
+// eslint-disable-next-line no-unused-vars
+const resolveRiderOtp = async (user) => generateRideOtp();
 const DEFAULT_BID_STEP_AMOUNT = 10;
 const DEFAULT_MAX_BID_STEPS = 5;
 
