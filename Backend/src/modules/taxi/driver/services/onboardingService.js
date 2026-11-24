@@ -1563,6 +1563,9 @@ export const completeDriverOnboarding = async ({ registrationId, phone, document
     .filter((field) => Boolean(field.required) && matchesDocumentRole(field.account_type, session.role))
     .map((field) => field.key);
   const missingDocuments = requiredDocuments.filter((key) => !normalizedDocuments?.[key]);
+  if (requiredDocuments.length === 0 && String(session.role || '').toLowerCase() !== 'owner') {
+    throw new ApiError(400, 'Driver documents are not set up yet. Please try again later or contact support.');
+  }
   const missingDocumentDetails = [];
 
   for (const template of configuredTemplates) {
