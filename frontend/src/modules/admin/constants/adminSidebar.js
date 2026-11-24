@@ -5,7 +5,6 @@ import {
   Clock,
   FileText,
   Gavel,
-  Globe,
   Home,
   IndianRupee,
   Receipt,
@@ -229,14 +228,14 @@ export const ADMIN_SIDEBAR_SECTIONS = [
       },
     ],
   },
-  {
-    title: 'Masters',
-    items: [
-      { icon: Globe, label: 'Language', path: '/admin/masters/languages', permission: 'settings.view' },
-      // { icon: Star, label: 'Preferences', path: '/admin/masters/preferences' },
-      // { icon: ShieldCheck, label: 'Roles', path: '/admin/masters/roles' },
-    ],
-  },
+  // {
+  //   title: 'Masters',
+  //   items: [
+  //     { icon: Globe, label: 'Language', path: '/admin/masters/languages', permission: 'settings.view' },
+  //     // { icon: Star, label: 'Preferences', path: '/admin/masters/preferences' },
+  //     // { icon: ShieldCheck, label: 'Roles', path: '/admin/masters/roles' },
+  //   ],
+  // },
   {
     title: 'Settings',
     items: [
