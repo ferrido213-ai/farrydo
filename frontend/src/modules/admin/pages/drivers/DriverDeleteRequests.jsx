@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, ChevronRight, Search, UserX, CheckCircle2, XCircle } from 'lucide-react';
 import { adminService } from '../../services/adminService';
+import { ADMIN_TOPICS, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 
 const DriverDeleteRequests = () => {
   const navigate = useNavigate();
@@ -11,23 +12,27 @@ const DriverDeleteRequests = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const fetchDeleteRequests = async () => {
-    setIsLoading(true);
-    setError('');
+  const fetchDeleteRequests = async ({ silent = false } = {}) => {
+    if (!silent) {
+      setIsLoading(true);
+      setError('');
+    }
 
     try {
       const response = await adminService.getDriverDeleteRequests();
       if (response?.success) {
         setDrivers(response?.data?.results || []);
-      } else {
+      } else if (!silent) {
         setError(response?.message || 'Unable to load driver delete requests');
       }
     } catch (requestError) {
-      setError(requestError?.message || 'Unable to load driver delete requests');
+      if (!silent) setError(requestError?.message || 'Unable to load driver delete requests');
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   };
+
+  useAdminAutoRefresh(() => fetchDeleteRequests({ silent: true }), { topics: [ADMIN_TOPICS.drivers] });
 
   useEffect(() => {
     fetchDeleteRequests();

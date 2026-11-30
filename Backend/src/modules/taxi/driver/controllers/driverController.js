@@ -39,7 +39,7 @@ import {
   hashPassword,
   signAccessToken,
 } from "../services/authService.js";
-import { cancelScheduledRideByDriver, emitToDriver } from "../../services/dispatchService.js";
+import { cancelScheduledRideByDriver, emitToDriver, emitToAdmins } from "../../services/dispatchService.js";
 import { notifyLateAvailableDriver } from "../../services/dispatchService.js";
 import { findZoneByPickup } from "../services/locationService.js";
 import { listDriverServiceLocations } from "../services/serviceLocationService.js";
@@ -3429,7 +3429,12 @@ export const addDriverEmergencyContact = async (req, res) => {
 
   res.status(201).json({
     success: true,
-    data: serializeEmergencyContact(addedContact),
+    data: {
+      ...serializeEmergencyContact(addedContact),
+      // The full list too, like the delete route: the driver app rebuilds its
+      // screen from `results`, and without it a saved contact looked lost.
+      results: driver.emergencyContacts.map(serializeEmergencyContact),
+    },
   });
 };
 
@@ -4349,6 +4354,14 @@ export const updateCurrentDriverDocument = async (req, res) => {
   // re-upload is a profile change the admin needs to look at.
   if (driver.approve === true) {
     markProfileChangePending(driver, `documents:${documentKey}`);
+    emitToAdmins('driver:profile_change:new', {
+      driverId: String(driver._id),
+      name: driver.name || '',
+      phone: driver.phone || '',
+      field: `documents:${documentKey}`,
+      kind: 'document',
+      createdAt: new Date().toISOString(),
+    });
   }
   await driver.save({ validateModifiedOnly: true });
 
@@ -6355,6 +6368,17 @@ export const createDriverWithdrawalRequest = async (req, res) => {
     status: 'pending',
   });
 
+  emitToAdmins('driver:withdrawal:new', {
+    requestId: String(created._id),
+    transactionId: created.transactionId,
+    driverId: String(driver._id),
+    name: driver.name || '',
+    phone: driver.phone || '',
+    amount: created.amount,
+    paymentMethod,
+    createdAt: new Date().toISOString(),
+  });
+
   res.status(201).json({
     success: true,
     data: {
@@ -7669,6 +7693,14 @@ export const updateDriverVehicle = async (req, res) => {
     // onboarding is a new signup and is counted as such.
     if (driver.approve === true || driver.profileChangeRequest?.status === "pending") {
       update.profileChangeRequest = buildPendingProfileChange(driver.profileChangeRequest, "vehicle");
+      emitToAdmins('driver:profile_change:new', {
+        driverId: String(driver._id),
+        name: driver.name || '',
+        phone: driver.phone || '',
+        field: 'vehicle',
+        kind: 'vehicle',
+        createdAt: new Date().toISOString(),
+      });
     }
     update.approve = false;
     update.status = "pending";

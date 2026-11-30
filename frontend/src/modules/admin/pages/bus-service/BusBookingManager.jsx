@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bus,
   CalendarDays,
@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { adminService } from '../../services/adminService';
+import { ADMIN_TOPICS, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 import { getAdminBuses, upsertAdminBus } from '../../services/busService';
 
 const statusTone = {
@@ -275,6 +276,22 @@ const BusBookingManager = () => {
     setBookingData(data);
     setCalendarDays(days);
   };
+
+  // Background refresh of the seat map, bookings and calendar. Skipped while a
+  // booking action runs, and dropped if the admin switched bus, date or month.
+  const viewKeyRef = useRef(null);
+  viewKeyRef.current = { filters, month };
+  useAdminAutoRefresh(async () => {
+    if (!filters.busServiceId || actionLoading) return;
+    const viewKey = viewKeyRef.current;
+    const [data, days] = await Promise.all([
+      loadBookingView(filters),
+      loadCalendarView({ busServiceId: filters.busServiceId, scheduleId: filters.scheduleId, month }),
+    ]);
+    if (viewKeyRef.current.filters !== viewKey.filters || viewKeyRef.current.month !== viewKey.month) return;
+    setBookingData(data);
+    setCalendarDays(days);
+  }, { topics: [ADMIN_TOPICS.trips] });
 
   const handleSeatClick = (seat) => {
     if (seat.liveStatus === 'blocked') {

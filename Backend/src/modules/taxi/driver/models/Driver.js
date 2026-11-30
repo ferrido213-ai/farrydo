@@ -17,6 +17,42 @@ const geoPointSchema = new mongoose.Schema(
   { _id: false },
 );
 
+// One physical vehicle a driver owns. A driver has a list of these; the
+// active, approved one is mirrored into the flat vehicle fields below so
+// dispatch/matching (which read only the flat fields) stay unchanged.
+const driverVehicleSchema = new mongoose.Schema(
+  {
+    vehicleType: { type: String, default: '', trim: true },
+    vehicleTypeId: { type: mongoose.Schema.Types.ObjectId, ref: 'TaxiVehicle', default: null },
+    vehicleTypeIds: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'TaxiVehicle' }],
+      default: [],
+    },
+    vehicleIconType: { type: String, default: 'car', trim: true },
+    vehicleMake: { type: String, default: '', trim: true },
+    vehicleModel: { type: String, default: '', trim: true },
+    vehicleNumber: { type: String, default: '', trim: true, uppercase: true },
+    vehicleColor: { type: String, default: '', trim: true },
+    vehicleImage: { type: String, default: '', trim: true },
+    registerFor: { type: String, default: 'taxi', trim: true },
+    serviceCategories: { type: [String], default: [] },
+    // Per-vehicle documents (RC / insurance / PUC), same object shape as the
+    // flat driver.documents map.
+    documents: { type: mongoose.Schema.Types.Mixed, default: {} },
+    status: {
+      type: String,
+      enum: ['pending', 'approved', 'rejected'],
+      default: 'pending',
+      trim: true,
+      index: true,
+    },
+    rejectionReason: { type: String, default: '', trim: true },
+    reviewedAt: { type: Date, default: null },
+    reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin', default: null },
+  },
+  { timestamps: true },
+);
+
 const driverSchema = new mongoose.Schema(
   {
     name: {
@@ -513,6 +549,16 @@ const driverSchema = new mongoose.Schema(
     documents: {
       type: mongoose.Schema.Types.Mixed,
       default: {},
+    },
+    // Every physical vehicle the driver has registered. The active, approved
+    // one is mirrored into the flat vehicle fields above.
+    vehicles: {
+      type: [driverVehicleSchema],
+      default: [],
+    },
+    activeVehicleId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
     },
     emergencyContacts: {
       type: [

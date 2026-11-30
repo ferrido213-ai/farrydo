@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronDown, Filter, LoaderCircle, MoreVertical, Search, CheckCircle, Clock, XCircle, MapPin, Truck, ChevronRight, X, FileText, Eye, Download, User, CreditCard, Image as ImageIcon, Info, Maximize2 } from 'lucide-react';
 import { adminService } from '../../services/adminService';
+import { ADMIN_TOPICS, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 
@@ -525,6 +526,23 @@ const Deliveries = () => {
   useEffect(() => {
     setPage(1);
   }, [activeTab, pageSize, search, activeFilters]);
+
+  // Background refresh: same query as above, no spinner, and the result is
+  // dropped if the admin changed the page, tab or filters meanwhile.
+  const listQuery = { page, limit: Number(pageSize) || 10, tab: activeTab.toLowerCase(), search, ...activeFilters };
+  const listQueryKey = JSON.stringify(listQuery);
+  const listQueryKeyRef = useRef(listQueryKey);
+  listQueryKeyRef.current = listQueryKey;
+  useAdminAutoRefresh(async () => {
+    const queryKey = listQueryKey;
+    const response = await adminService.getDeliveries(listQuery);
+    if (listQueryKeyRef.current !== queryKey) return;
+    const payload = response?.data || response || {};
+    const results = payload?.results || [];
+    setRows(results);
+    setListTotal(Number(payload?.paginator?.total ?? results.length) || 0);
+    if (payload?.stats) setStats(payload.stats);
+  }, { topics: [ADMIN_TOPICS.trips] });
 
   const totalPages = Math.max(1, Math.ceil(listTotal / (Number(pageSize) || 10)));
 

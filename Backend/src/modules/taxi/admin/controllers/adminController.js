@@ -487,6 +487,22 @@ export const getDriverProfileChangeCount = asyncHandler(async (req, res) => {
   ok(res, await adminService.countPendingDriverProfileChanges(req.auth?.admin));
 });
 
+export const getDriverRegistrationCount = asyncHandler(async (req, res) => {
+  ok(res, await adminService.countPendingDriverRegistrations(req.auth?.admin));
+});
+
+export const getPendingDriverWithdrawalCount = asyncHandler(async (req, res) => {
+  ok(res, await adminService.countPendingDriverWithdrawals(req.auth?.admin));
+});
+
+export const getDriverActivityFeed = asyncHandler(async (req, res) => {
+  ok(res, await adminService.getDriverActivityFeed(req.auth?.admin, { limit: req.query.limit }));
+});
+
+export const reviewDriverVehicle = asyncHandler(async (req, res) =>
+  ok(res, await adminService.reviewDriverVehicle(req.params.id, req.params.vehicleId, req.body, req.auth?.admin)),
+);
+
 export const getDriverRatings = asyncHandler(async (req, res) =>
   ok(res, await adminService.listDriverRatings(req.query)),
 );

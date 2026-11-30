@@ -466,6 +466,7 @@ const DriverDetails = () => {
   const [error, setError] = useState('');
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [documentActionKey, setDocumentActionKey] = useState('');
+  const [vehicleActionId, setVehicleActionId] = useState('');
   // The document card being edited, and its unsaved values. Only one card is
   // open at a time so a save can never carry another card's draft with it.
   const [editingDocKey, setEditingDocKey] = useState('');
@@ -557,6 +558,24 @@ const DriverDetails = () => {
     }
   };
 
+  // Approve or reject one of the driver's registered vehicles (its own
+  // documents + status), mirroring the per-document review above.
+  const reviewVehicle = async (vehicleId, status) => {
+    try {
+      let rejectionReason = '';
+      if (status === 'rejected') {
+        rejectionReason = window.prompt('Reason for rejecting this vehicle?') || '';
+      }
+      setVehicleActionId(`${vehicleId}:${status}`);
+      await adminService.reviewDriverVehicle(id, vehicleId, { status, rejectionReason });
+      await fetchProfile();
+    } catch (err) {
+      window.alert(err?.response?.data?.message || err?.message || 'Unable to update vehicle');
+    } finally {
+      setVehicleActionId('');
+    }
+  };
+
   const tabs = [
     'Driver Profile',
     'Request List',
@@ -564,6 +583,7 @@ const DriverDetails = () => {
     'Withdrawal History',
     'Review History',
     'Documents',
+    'Vehicles',
     'Subscription',
   ];
 
@@ -1707,6 +1727,93 @@ const DriverDetails = () => {
                   ))
                 )}
               </div>
+            </div>
+          )}
+
+          {activeTab === 'Vehicles' && (
+            <div className="space-y-4">
+              {(profile?.vehicles || []).length === 0 ? (
+                <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-sm text-gray-500">
+                  No vehicles on file.
+                </div>
+              ) : (
+                (profile.vehicles || []).map((v) => {
+                  const resolveUrl = (u) =>
+                    !u ? '' : (String(u).startsWith('http') ? u : `${globalThis.__LEGACY_BACKEND_ORIGIN__}${u}`);
+                  const isActive = String(profile.activeVehicleId || '') === String(v._id);
+                  const status = String(v.status || 'pending').toLowerCase();
+                  const statusColor =
+                    status === 'approved'
+                      ? 'bg-green-100 text-green-700'
+                      : status === 'rejected'
+                        ? 'bg-red-100 text-red-700'
+                        : 'bg-amber-100 text-amber-700';
+                  const docs = Object.entries(v.documents || {});
+                  const busy = vehicleActionId.startsWith(`${v._id}:`);
+                  return (
+                    <div key={v._id} className="rounded-xl border border-gray-200 bg-white p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-bold text-gray-900">{v.vehicleNumber || 'No plate'}</span>
+                            {isActive && (
+                              <span className="rounded bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700">ACTIVE</span>
+                            )}
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {[v.vehicleType, v.vehicleMake, v.vehicleModel, v.vehicleColor].filter(Boolean).join(' · ') || '—'}
+                          </div>
+                        </div>
+                        <span className={`rounded px-2 py-1 text-[11px] font-bold ${statusColor}`}>{status.toUpperCase()}</span>
+                      </div>
+                      {v.rejectionReason ? <p className="mt-1 text-xs text-red-600">Reason: {v.rejectionReason}</p> : null}
+                      {docs.length > 0 && (
+                        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                          {docs.map(([key, doc]) => {
+                            const imgs = getDocumentImages(doc);
+                            return (
+                              <div key={key} className="rounded-lg border border-gray-100 p-2">
+                                <p className="truncate text-[11px] font-semibold text-gray-700">{key}</p>
+                                {imgs.length > 0 ? (
+                                  <a href={resolveUrl(imgs[0])} target="_blank" rel="noreferrer">
+                                    <img src={resolveUrl(imgs[0])} alt={key} className="mt-1 h-20 w-full rounded object-cover" />
+                                  </a>
+                                ) : (
+                                  <p className="mt-1 text-[10px] text-gray-400">No image</p>
+                                )}
+                                {doc.identify_number || doc.identifyNumber ? (
+                                  <p className="mt-1 text-[10px] text-gray-500">No: {doc.identify_number || doc.identifyNumber}</p>
+                                ) : null}
+                                {doc.expiry_date || doc.expiryDate ? (
+                                  <p className="text-[10px] text-gray-500">Exp: {doc.expiry_date || doc.expiryDate}</p>
+                                ) : null}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                      <div className="mt-3 flex gap-2">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => reviewVehicle(v._id, 'approved')}
+                          className="rounded-lg bg-green-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => reviewVehicle(v._id, 'rejected')}
+                          className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
           )}
 

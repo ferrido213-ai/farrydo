@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, Eye, FileSearch, QrCode, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { ADMIN_TOPICS, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 
 const BASE = () => `${globalThis.__LEGACY_BACKEND_ORIGIN__}/api/v1/admin/wallet/drivers/withdrawals`;
 
@@ -24,8 +25,9 @@ const WithdrawalRequestDrivers = () => {
     nextPage = page,
     nextLimit = itemsPerPage,
     nextSearch = searchTerm,
+    silent = false,
   } = {}) => {
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       const token = localStorage.getItem('adminToken');
       const params = new URLSearchParams({
@@ -44,9 +46,11 @@ const WithdrawalRequestDrivers = () => {
         setPaginator(data.data?.paginator || null);
       }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
+
+  useAdminAutoRefresh(() => fetchRows({ silent: true }), { topics: [ADMIN_TOPICS.withdrawals] });
 
   useEffect(() => {
     fetchRows({ nextPage: 1, nextLimit: itemsPerPage, nextSearch: searchTerm });

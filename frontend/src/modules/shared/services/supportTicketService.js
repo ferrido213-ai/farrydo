@@ -21,6 +21,8 @@ export const adminSupportService = {
   deleteTitle: (titleId) => api.delete(`/admin/support/titles/${encodeURIComponent(titleId)}`),
 
   getTicketStats: () => api.get('/admin/support/tickets/stats'),
+  // Open tickets whose latest message is from the user/driver (bell + badge).
+  getAwaitingReply: (params = {}) => api.get('/admin/support/tickets/awaiting-reply', { params }),
   listTickets: (params = {}) => api.get('/admin/support/tickets', { params }),
   getTicket: (ticketCode) => api.get(`/admin/support/tickets/${encodeURIComponent(ticketCode)}`),
   updateTicket: (ticketCode, payload) =>

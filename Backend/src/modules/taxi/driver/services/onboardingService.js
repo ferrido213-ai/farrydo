@@ -25,6 +25,7 @@ import {
   normalizeEmployeeCode,
 } from '../../admin/services/employeeAttributionService.js';
 import { hashPassword, signAccessToken } from './authService.js';
+import { emitToAdmins } from '../../services/dispatchService.js';
 import {
   findPreferredDriverPortalAccountByPhone,
   startDriverLoginOtp,
@@ -674,7 +675,7 @@ const uploadRegistrationDocument = async (documentKey, value) => {
   };
 };
 
-export const startDriverOnboarding = async ({ phone, role }) => {
+export const startDriverOnboarding = async ({ phone, role, sendLoginOtp }) => {
   const normalizedPhone = normalizePhone(phone);
 
   if (!normalizedPhone || normalizedPhone.length !== 10) {
@@ -709,6 +710,30 @@ export const startDriverOnboarding = async ({ phone, role }) => {
     : Boolean(preferredExistingAccount);
 
   if (hasExistingAccount) {
+    const existingRole = preferredExistingAccount?.role || normalizedRole;
+
+    // The driver app sends sendLoginOtp: false. It only needs to know the
+    // number is taken (it then opens its own login screen), so texting a login
+    // OTP here sent the driver a code they were never asked for. The web
+    // portal omits the flag and keeps going straight to OTP login.
+    const isExplicitFalse = sendLoginOtp === false || String(sendLoginOtp).toLowerCase() === 'false';
+    const isDriverAppDefault = (normalizedRole === 'driver' || role === 'driver') && sendLoginOtp !== true && String(sendLoginOtp).toLowerCase() !== 'true';
+    if (isExplicitFalse || isDriverAppDefault) {
+      return {
+        message: 'Your number is already registered. Please login.',
+        loginMode: true,
+        existingAccount: true,
+        otpSent: false,
+        detectedRole: existingRole,
+        session: {
+          phone: normalizedPhone,
+          role: existingRole,
+          loginMode: true,
+          existingAccount: true,
+        },
+      };
+    }
+
     const loginResult = await startDriverLoginOtp({
       phone: normalizedPhone,
       role: preferredExistingAccount?.role || normalizedRole,
@@ -1797,6 +1822,15 @@ export const completeDriverOnboarding = async ({ registrationId, phone, document
   session.completedAt = submittedAt;
   await session.save();
   await DriverRegistrationSession.deleteOne({ _id: session._id });
+
+  emitToAdmins('driver:registration:new', {
+    driverId: String(driver._id),
+    name: driver.name || '',
+    phone: driver.phone || '',
+    vehicleType: driver.vehicleType || '',
+    city: driver.city || '',
+    createdAt: new Date().toISOString(),
+  });
 
   return {
     message: 'Driver registration completed successfully',

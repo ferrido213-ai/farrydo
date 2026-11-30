@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Filter, MoreVertical, Search, Loader2, ChevronRight, Menu, X, Eye, UserPlus, MapPin, XCircle, FileText, Trash2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { adminService } from '../../services/adminService';
+import { ADMIN_TOPICS, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 
@@ -290,9 +291,16 @@ const Trips = () => {
     };
   }, [searchInput]);
 
-  const loadRows = useCallback(async () => {
-    setLoading(true);
-    setError('');
+  // Only the newest load may write rows: a background refresh that returns
+  // after the admin switched tab or page must not overwrite the new list.
+  const loadSeqRef = useRef(0);
+  const loadRows = useCallback(async ({ silent = false } = {}) => {
+    // A background refresh never cancels a visible load; it only yields to one.
+    const seq = silent ? loadSeqRef.current : ++loadSeqRef.current;
+    if (!silent) {
+      setLoading(true);
+      setError('');
+    }
 
     try {
       const response = await adminService.getRideRequests({
@@ -301,6 +309,7 @@ const Trips = () => {
         tab: normalizeTab(activeTab),
         search,
       });
+      if (seq !== loadSeqRef.current) return;
       const payload = response?.data?.data || response?.data || response || {};
       const results = Array.isArray(payload?.results) ? payload.results : [];
       const paginator = payload?.paginator || {
@@ -315,6 +324,8 @@ const Trips = () => {
         total: Math.max(0, Number(paginator.total || results.length || 0)),
       });
     } catch (err) {
+      // A failed background refresh keeps the rows already on screen.
+      if (silent || seq !== loadSeqRef.current) return;
       setRows([]);
       setPagination({
         current_page: 1,
@@ -323,7 +334,7 @@ const Trips = () => {
       });
       setError(err?.message || 'Failed to load trip requests');
     } finally {
-      setLoading(false);
+      if (!silent && seq === loadSeqRef.current) setLoading(false);
     }
   }, [activeTab, limit, page, search]);
 
@@ -334,6 +345,10 @@ const Trips = () => {
   useEffect(() => {
     loadRows();
   }, [loadRows]);
+
+  useAdminAutoRefresh(() => loadRows({ silent: true }), {
+    topics: [ADMIN_TOPICS.trips, ADMIN_TOPICS.sos],
+  });
 
   // Frontend Filtering
   const filteredRows = useMemo(() => {

@@ -12,6 +12,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { adminService } from '../../services/adminService';
+import { ADMIN_TOPICS, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 
 const PendingPoolingDrivers = () => {
   const navigate = useNavigate();
@@ -19,18 +20,20 @@ const PendingPoolingDrivers = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
-  const loadItems = async (search = '') => {
-    setLoading(true);
+  const loadItems = async (search = '', { silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const response = await adminService.getPendingPoolingVehicles(search);
       const payload = response?.data?.data || response?.data || response;
       setItems(Array.isArray(payload) ? payload : []);
     } catch (error) {
-      toast.error('Failed to load pending pooling drivers');
+      if (!silent) toast.error('Failed to load pending pooling drivers');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
+
+  useAdminAutoRefresh(() => loadItems(searchTerm, { silent: true }), { topics: [ADMIN_TOPICS.drivers] });
 
   useEffect(() => {
     loadItems(searchTerm);

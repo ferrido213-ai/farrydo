@@ -61,6 +61,13 @@ const driverNeededDocumentSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    // Marks an upload template as a VEHICLE document (RC / insurance / PUC) vs a
+    // personal one (licence / PAN). The post-signup "add vehicle" flow asks only
+    // for the vehicle documents.
+    is_vehicle_document: {
+      type: Boolean,
+      default: false,
+    },
     key: {
       type: String,
       default: '',

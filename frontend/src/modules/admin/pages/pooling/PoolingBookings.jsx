@@ -15,6 +15,7 @@ import {
   Filter
 } from 'lucide-react';
 import { adminService } from '../../services/adminService';
+import { ADMIN_TOPICS, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 import toast from 'react-hot-toast';
 
 const PoolingBookings = () => {
@@ -25,25 +26,31 @@ const PoolingBookings = () => {
   const [paymentFilter, setPaymentFilter] = useState('all');
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const loadBookings = async (showToast = false) => {
+  const loadBookings = async (showToast = false, { silent = false } = {}) => {
     if (showToast) setIsRefreshing(true);
-    else setLoading(true);
-    
+    else if (!silent) setLoading(true);
+
     try {
       const response = await adminService.getPoolingBookings();
       setBookings(response.data || []);
       if (showToast) toast.success('Bookings refreshed');
     } catch (error) {
-      toast.error('Failed to load pooling bookings');
+      if (!silent) toast.error('Failed to load pooling bookings');
     } finally {
-      setLoading(false);
-      setIsRefreshing(false);
+      if (!silent) {
+        setLoading(false);
+        setIsRefreshing(false);
+      }
     }
   };
 
   useEffect(() => {
     loadBookings();
   }, []);
+
+  useAdminAutoRefresh(() => loadBookings(false, { silent: true }), {
+    topics: [ADMIN_TOPICS.trips],
+  });
 
   const handleStatusChange = async (id, status) => {
     if (!window.confirm(`Are you sure you want to mark this booking as ${status}?`)) return;

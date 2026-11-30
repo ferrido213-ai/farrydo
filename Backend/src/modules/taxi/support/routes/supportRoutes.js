@@ -8,6 +8,7 @@ import {
   adminListSupportTickets,
   adminListSupportTitles,
   adminReplySupportTicket,
+  adminSupportTicketAwaitingReply,
   adminSupportTicketStats,
   adminUpdateSupportTicket,
   adminUpdateSupportTitle,
@@ -71,6 +72,11 @@ supportRouter.get(
   '/admin/support/tickets/stats',
   authenticate(['admin']),
   asyncHandler(adminSupportTicketStats),
+);
+supportRouter.get(
+  '/admin/support/tickets/awaiting-reply',
+  authenticate(['admin']),
+  asyncHandler(adminSupportTicketAwaitingReply),
 );
 supportRouter.get(
   '/admin/support/tickets',

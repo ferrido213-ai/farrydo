@@ -21,6 +21,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { adminService } from '../../services/adminService';
+import { ADMIN_TOPICS, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 import { AnimatePresence } from 'framer-motion';
 
 const ACTION_MENU_WIDTH = 220;
@@ -42,9 +43,11 @@ const DriverList = ({ mode = 'approved' }) => {
   const [paginator, setPaginator] = useState(null);
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
-  const fetchDrivers = async ({ nextPage = page, nextLimit = itemsPerPage, nextSearch = searchTerm } = {}) => {
-    setIsLoading(true);
-    setError('');
+  const fetchDrivers = async ({ nextPage = page, nextLimit = itemsPerPage, nextSearch = searchTerm, silent = false } = {}) => {
+    if (!silent) {
+      setIsLoading(true);
+      setError('');
+    }
     try {
       const responseData = await adminService.getDrivers(nextPage, nextLimit, {
         ...(mode === 'active' ? { isOnline: true } : { approve: true }),
@@ -74,15 +77,20 @@ const DriverList = ({ mode = 'approved' }) => {
         }));
         setDrivers(approved);
         setPaginator(responseData.data?.paginator || null);
-      } else {
+      } else if (!silent) {
         setError(responseData.message || 'Failed to fetch drivers');
       }
     } catch (err) {
-      setError(err.message || 'Network error occurred.');
+      if (!silent) setError(err.message || 'Network error occurred.');
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   };
+
+  useAdminAutoRefresh(() => fetchDrivers({ silent: true }), {
+    topics: [ADMIN_TOPICS.drivers],
+    intervalMs: 30000,
+  });
 
   useEffect(() => {
     fetchDrivers({ nextPage: 1, nextLimit: itemsPerPage, nextSearch: searchTerm });

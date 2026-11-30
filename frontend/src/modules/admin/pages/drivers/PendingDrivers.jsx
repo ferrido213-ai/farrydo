@@ -19,6 +19,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import { adminService } from '../../services/adminService';
+import { ADMIN_TOPICS, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 
 const ACTION_MENU_WIDTH = 220;
 const ACTION_MENU_GAP = 8;
@@ -118,9 +119,11 @@ const PendingDrivers = () => {
     }
   };
 
-  const fetchPendingDrivers = async ({ nextPage = page, nextLimit = itemsPerPage, nextSearch = searchTerm } = {}) => {
-    setIsLoading(true);
-    setError('');
+  const fetchPendingDrivers = async ({ nextPage = page, nextLimit = itemsPerPage, nextSearch = searchTerm, silent = false } = {}) => {
+    if (!silent) {
+      setIsLoading(true);
+      setError('');
+    }
     try {
       const responseData = await adminService.getDrivers(nextPage, nextLimit, {
         approve: false,
@@ -150,11 +153,13 @@ const PendingDrivers = () => {
       setPendingDrivers(pending);
       setPaginator(responseData.data?.paginator || null);
     } catch (err) {
-      setError(err?.message || 'Failed to fetch pending drivers');
+      if (!silent) setError(err?.message || 'Failed to fetch pending drivers');
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   };
+
+  useAdminAutoRefresh(() => fetchPendingDrivers({ silent: true }), { topics: [ADMIN_TOPICS.drivers] });
 
 
   useEffect(() => {

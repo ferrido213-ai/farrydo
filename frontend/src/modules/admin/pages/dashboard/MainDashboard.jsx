@@ -45,11 +45,12 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { GoogleMap, MarkerF } from '@react-google-maps/api';
 import { adminService } from '../../services/adminService';
+import { useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 import { BACKEND_LABEL } from '../../../../shared/api/runtimeConfig';
 import { GOOGLE_MAPS_API_KEY, HAS_VALID_GOOGLE_MAPS_KEY, INDIA_CENTER, useBaseGoogleMapsLoader } from '../../utils/googleMaps';
 
 const currency = (value) => Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 0 });
-const DASHBOARD_REFRESH_INTERVAL_MS = 60000;
+const DASHBOARD_REFRESH_INTERVAL_MS = 30000;
 
 const MainDashboard = () => {
   const navigate = useNavigate();
@@ -86,9 +87,12 @@ const MainDashboard = () => {
 
   useEffect(() => {
     fetchData();
-    const interval = setInterval(() => fetchData(true), DASHBOARD_REFRESH_INTERVAL_MS);
-    return () => clearInterval(interval);
   }, []);
+
+  useAdminAutoRefresh(() => fetchData(true), {
+    topics: ['*'],
+    intervalMs: DASHBOARD_REFRESH_INTERVAL_MS,
+  });
 
   // Backend Mapped Variables
   const totalUsers = dashboard?.totalUsers || 0;

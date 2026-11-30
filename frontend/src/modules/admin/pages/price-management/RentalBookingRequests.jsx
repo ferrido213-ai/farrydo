@@ -62,6 +62,7 @@ import {
 import toast from 'react-hot-toast';
 import { adminService } from '../../services/adminService';
 import { useBaseGoogleMapsLoader } from '../../utils/googleMaps';
+import { ADMIN_TOPICS, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 
 const mapContainerStyle = { width: '100%', height: '100%' };
 
@@ -160,16 +161,29 @@ const RentalBookingRequests = () => {
   const [activeFilters, setActiveFilters] = useState({ ...filterState });
 
   // Load Main Booking Requests
-  const load = async () => {
-    setLoading(true);
+  const load = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const response = await adminService.getRentalBookingRequests();
       const results = toRentalRequestList(response);
-      setItems(results);
+      if (!silent) {
+        setItems(results);
+        return;
+      }
+      // Keep the admin note being typed in the open request; it is only saved on blur.
+      setItems((current) => {
+        const open = (Array.isArray(current) ? current : []).find(
+          (item) => selectedId && String(item?.id || item?._id) === String(selectedId)
+        );
+        if (!open) return results;
+        return results.map((item) =>
+          String(item?.id || item?._id) === String(selectedId) ? { ...item, adminNote: open.adminNote } : item
+        );
+      });
     } catch (error) {
-      toast.error(error?.message || 'Could not load rental requests.');
+      if (!silent) toast.error(error?.message || 'Could not load rental requests.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -187,6 +201,10 @@ const RentalBookingRequests = () => {
     };
     loadVehicles();
   }, []);
+
+  useAdminAutoRefresh(() => load({ silent: true }), {
+    topics: [ADMIN_TOPICS.rentals, ADMIN_TOPICS.trips],
+  });
 
   useEffect(() => {
     setPage(1);

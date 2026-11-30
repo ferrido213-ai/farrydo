@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bus, CheckCircle2, Loader2, Phone, UserRound, XCircle, Mail, Calendar } from 'lucide-react';
 import { adminService } from '../../services/adminService';
+import { ADMIN_TOPICS, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 
 const PendingBusDrivers = () => {
   const [items, setItems] = useState([]);
@@ -9,19 +10,24 @@ const PendingBusDrivers = () => {
   const [processingId, setProcessingId] = useState('');
   const [selectedDriver, setSelectedDriver] = useState(null);
 
-  const loadItems = async () => {
-    setLoading(true);
-    setError(null);
+  const loadItems = async ({ silent = false } = {}) => {
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const response = await adminService.getPendingBusDrivers();
       setItems(response?.data?.data?.results || response?.data?.results || []);
     } catch (err) {
+      if (silent) return;
       setItems([]);
       setError(err?.response?.data?.message || 'Unable to load pending bus driver requests.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
+
+  useAdminAutoRefresh(() => loadItems({ silent: true }), { topics: [ADMIN_TOPICS.drivers] });
 
   useEffect(() => {
     loadItems();

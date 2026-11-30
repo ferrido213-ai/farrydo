@@ -55,6 +55,7 @@ import { PaymentGateway } from '../models/PaymentGateway.js';
 import { PaymentMethod } from '../models/PaymentMethod.js';
 import { OnboardingScreen } from '../models/OnboardingScreen.js';
 import { WithdrawalRequest } from '../models/WithdrawalRequest.js';
+import { syncActiveVehicleToDriver } from '../../driver/services/vehicleSyncService.js';
 import { SupportTicket } from '../../support/models/SupportTicket.js';
 import TaxiTransportType from '../models/TaxiTransportType.js';
 import { comparePassword, hashPassword } from '../../driver/services/authService.js';
@@ -2302,6 +2303,7 @@ const serializeDriverNeededDocument = (item) => ({
   verification_type: item.verification_type || 'none',
   is_editable: Boolean(item.is_editable),
   is_required: Boolean(item.is_required),
+  is_vehicle_document: Boolean(item.is_vehicle_document),
   active: item.active !== false,
   status: item.active === false ? 'inactive' : 'active',
   createdAt: item.createdAt,
@@ -2687,6 +2689,8 @@ const serializeDriver = (driver) => ({
   deletedAt: driver.deletedAt || null,
   deletionRequest: driver.deletionRequest || { status: 'none' },
   documents: driver.documents || {},
+  vehicles: driver.vehicles || [],
+  activeVehicleId: driver.activeVehicleId || null,
   onboarding: driver.onboarding || {},
   wallet: {
     balance: Number(driver.wallet?.balance || 0),
@@ -4525,6 +4529,146 @@ export const countPendingDriverProfileChanges = async (currentAdmin = null) => {
   }
 
   return { count: await Driver.countDocuments(query) };
+};
+
+export const countPendingDriverRegistrations = async (currentAdmin = null) => {
+  const query = { deletedAt: null, approve: false, status: 'pending' };
+  if (currentAdmin) {
+    assertAdminPermission(currentAdmin, 'drivers.view', 'drivers');
+    Object.assign(query, buildServiceLocationScopeQuery(currentAdmin));
+  }
+
+  return { count: await Driver.countDocuments(query) };
+};
+
+export const countPendingDriverWithdrawals = async (currentAdmin = null) => {
+  if (currentAdmin) {
+    assertAdminPermission(currentAdmin, 'wallet.view', 'wallet');
+  }
+
+  return { count: await WithdrawalRequest.countDocuments({ status: 'pending' }) };
+};
+
+export const getDriverActivityFeed = async (currentAdmin = null, { limit = 20 } = {}) => {
+  if (currentAdmin) {
+    assertAdminPermission(currentAdmin, 'drivers.view', 'drivers');
+  }
+
+  const lim = Math.max(1, Math.min(50, Number(limit) || 20));
+
+  const [withdrawals, docChanges, registrations] = await Promise.all([
+    WithdrawalRequest.find({ status: 'pending' })
+      .sort({ createdAt: -1 }).limit(lim).populate('driver_id', 'name phone').lean(),
+    Driver.find({ deletedAt: null, 'profileChangeRequest.status': 'pending' })
+      .select('name phone profileChangeRequest')
+      .sort({ 'profileChangeRequest.requestedAt': -1 }).limit(lim).lean(),
+    Driver.find({ deletedAt: null, approve: false, status: 'pending' })
+      .select('name phone vehicleType city createdAt')
+      .sort({ createdAt: -1 }).limit(lim).lean(),
+  ]);
+
+  const items = [];
+
+  for (const w of withdrawals) {
+    const d = w.driver_id || {};
+    items.push({
+      id: `wdr:${w._id}`,
+      type: 'withdrawal',
+      driverId: d._id ? String(d._id) : null,
+      driverName: d.name || '',
+      driverPhone: d.phone || '',
+      title: 'Withdrawal request',
+      subtitle: `₹${w.amount}`,
+      amount: w.amount,
+      createdAt: w.createdAt,
+      navigateTo: '/admin/drivers/wallet/withdrawals',
+    });
+  }
+
+  for (const d of docChanges) {
+    const at = d.profileChangeRequest?.requestedAt || null;
+    items.push({
+      id: `doc:${d._id}:${at ? new Date(at).getTime() : ''}`,
+      type: 'document',
+      driverId: String(d._id),
+      driverName: d.name || '',
+      driverPhone: d.phone || '',
+      title: 'Document / profile change',
+      subtitle: Array.isArray(d.profileChangeRequest?.fields) && d.profileChangeRequest.fields.length
+        ? d.profileChangeRequest.fields.join(', ')
+        : 'Updated details',
+      createdAt: at,
+      navigateTo: '/admin/drivers/pending',
+    });
+  }
+
+  for (const d of registrations) {
+    items.push({
+      id: `reg:${d._id}`,
+      type: 'registration',
+      driverId: String(d._id),
+      driverName: d.name || '',
+      driverPhone: d.phone || '',
+      title: 'New driver registration',
+      subtitle: [d.vehicleType, d.city].filter(Boolean).join(' · ') || 'Awaiting approval',
+      createdAt: d.createdAt,
+      navigateTo: '/admin/drivers/pending',
+    });
+  }
+
+  items.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+  return { count: items.length, results: items.slice(0, lim) };
+};
+
+// Approve / reject one of a driver's registered vehicles. Mirrors the per-
+// document review flow but scoped to a single vehicle sub-document.
+export const reviewDriverVehicle = async (driverId, vehicleId, payload = {}, currentAdmin = null) => {
+  if (currentAdmin) {
+    assertAdminPermission(currentAdmin, 'drivers.view', 'drivers');
+  }
+  const driver = await Driver.findById(driverId);
+  if (!driver) throw new ApiError(404, 'Driver not found');
+
+  const vehicle = (driver.vehicles || []).find((v) => String(v._id) === String(vehicleId));
+  if (!vehicle) throw new ApiError(404, 'Vehicle not found');
+
+  const status = String(payload.status || '').trim().toLowerCase();
+  if (!['approved', 'rejected', 'pending'].includes(status)) {
+    throw new ApiError(400, 'status must be approved, rejected or pending');
+  }
+
+  if (payload.documents && typeof payload.documents === 'object') {
+    vehicle.documents = payload.documents;
+  }
+  vehicle.status = status;
+  vehicle.rejectionReason = status === 'rejected' ? String(payload.rejectionReason || payload.reason || '').trim() : '';
+  vehicle.reviewedAt = new Date();
+  vehicle.reviewedBy = currentAdmin?._id || currentAdmin?.id || null;
+  driver.markModified('vehicles');
+
+  // If the driver has no active approved vehicle yet, make this the active one.
+  const activeVeh = (driver.vehicles || []).find((v) => String(v._id) === String(driver.activeVehicleId));
+  if (status === 'approved' && (!activeVeh || activeVeh.status !== 'approved')) {
+    driver.activeVehicleId = vehicle._id;
+    syncActiveVehicleToDriver(driver);
+  }
+
+  // Settle the 'new_vehicle' profile-change request once nothing is left pending.
+  const anyPending = (driver.vehicles || []).some((v) => v.status === 'pending');
+  if (!anyPending && driver.profileChangeRequest?.status === 'pending') {
+    const otherFields = (driver.profileChangeRequest.fields || []).filter((f) => f !== 'new_vehicle');
+    if (otherFields.length === 0) {
+      driver.profileChangeRequest.status = status === 'rejected' ? 'rejected' : 'approved';
+      driver.profileChangeRequest.reviewedAt = new Date();
+      driver.profileChangeRequest.reviewedBy = currentAdmin?._id || null;
+    } else {
+      driver.profileChangeRequest.fields = otherFields;
+    }
+    driver.markModified('profileChangeRequest');
+  }
+
+  await driver.save();
+  return { vehicles: driver.vehicles, activeVehicleId: driver.activeVehicleId };
 };
 
 export const listDrivers = async ({ page = 1, limit = 50, status, search, approve, isOnline, profileChange, includeProfileChanges } = {}, currentAdmin = null) => {

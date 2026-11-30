@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { adminService } from '../../services/adminService';
+import { ADMIN_TOPICS, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 
 const inputClass =
   'w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm text-gray-800 bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition-colors';
@@ -38,9 +39,11 @@ const DeleteRequestUsers = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const fetchDeleteRequests = async () => {
-    setIsLoading(true);
-    setError('');
+  const fetchDeleteRequests = async ({ silent = false } = {}) => {
+    if (!silent) {
+      setIsLoading(true);
+      setError('');
+    }
 
     try {
       const requestData = await adminService.getUserDeleteRequests();
@@ -48,15 +51,19 @@ const DeleteRequestUsers = () => {
 
       setUsers(requestList);
     } catch (fetchError) {
-      setError(fetchError.message || 'Failed to fetch delete requests');
+      if (!silent) setError(fetchError.message || 'Failed to fetch delete requests');
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   };
 
   useEffect(() => {
     fetchDeleteRequests();
   }, []);
+
+  useAdminAutoRefresh(() => fetchDeleteRequests({ silent: true }), {
+    topics: [ADMIN_TOPICS.users],
+  });
 
   const filteredUsers = useMemo(
     () =>

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import '../styles/adminTheme.css';
@@ -7,14 +7,17 @@ import '../styles/adminDarkTheme.generated.css';
 import { socketService } from '../../../shared/api/socket';
 import { useSettings } from '../../../shared/context/SettingsContext';
 import { getSupportConversations, markSupportMessagesRead } from '../../shared/chat/chatApi';
+import { adminSupportService } from '../../shared/services/supportTicketService';
 import { adminService } from '../services/adminService';
 import { isMenuAllowed } from '../constants/adminAccess';
 import { ADMIN_SIDEBAR_SECTIONS } from '../constants/adminSidebar';
 import toast from 'react-hot-toast';
 import AdminSplashScreen from './AdminSplashScreen';
 import AdminThemeToggle from '../theme/AdminThemeToggle';
+import { ADMIN_TOPICS, notifyAdminDataChanged } from '../utils/adminLiveRefresh';
 import {
   Bell,
+  Headset,
   Briefcase,
   ChevronDown,
   ChevronLeft,
@@ -624,6 +627,8 @@ const AdminLayout = () => {
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [isTicketsOpen, setIsTicketsOpen] = useState(false);
+  const ticketsMenuRef = useRef(null);
   const [showSplash, setShowSplash] = useState(true);
   const [notificationTab, setNotificationTab] = useState('ride_requests');
   const [searchTerm, setSearchTerm] = useState('');
@@ -634,11 +639,102 @@ const AdminLayout = () => {
   const [bookingsFeed, setBookingsFeed] = useState([]);
   const [chatNotifications, setChatNotifications] = useState([]);
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
-  const [rideRequestUnreadTotal, setRideRequestUnreadTotal] = useState(0);
-  const [bookingUnreadTotal, setBookingUnreadTotal] = useState(0);
+  // null until the first load. Starting at 0 made the "fewer than last seen"
+  // check below reset the seen count to 0 on every page refresh, so the badge
+  // then showed every trip and booking as new.
+  const [rideRequestUnreadTotal, setRideRequestUnreadTotal] = useState(null);
+  const [bookingUnreadTotal, setBookingUnreadTotal] = useState(null);
   // Drivers waiting for review of a vehicle or document change; badges
   // Driver Management > Pending Drivers.
   const [driverProfileChangeCount, setDriverProfileChangeCount] = useState(0);
+  // Support tickets (user + driver apps) waiting for an admin reply; drives the
+  // bell's Tickets tab and the Support Tickets sidebar badge.
+  const [supportTicketAlerts, setSupportTicketAlerts] = useState({ count: 0, results: [] });
+  const [ticketTab, setTicketTab] = useState('user');
+  const ticketTabs = useMemo(() => {
+    const isDriverSide = (item) => ['driver', 'owner'].includes(String(item.requesterRole || '').toLowerCase());
+    return [
+      { key: 'user', label: 'Users', items: supportTicketAlerts.results.filter((item) => !isDriverSide(item)) },
+      { key: 'driver', label: 'Drivers', items: supportTicketAlerts.results.filter(isDriverSide) },
+    ];
+  }, [supportTicketAlerts.results]);
+  const activeTicketItems = ticketTabs.find((tab) => tab.key === ticketTab)?.items || [];
+  const supportTicketSyncRef = useRef(null);
+  // The counter shows only tickets that got a new message after the admin last
+  // looked (opened the headset menu or the Support Tickets page). Looking clears
+  // it, and the next new message starts it again from 1. The list itself still
+  // shows every ticket that is waiting for a reply.
+  const [supportTicketsSeenAt, setSupportTicketsSeenAt] = useState(() => {
+    if (typeof window === 'undefined') return 0;
+    try {
+      return Number(window.localStorage.getItem('adminSupportTicketsSeenAt') || 0);
+    } catch {
+      return 0;
+    }
+  });
+  const supportTicketUnseenCount = useMemo(
+    () => supportTicketAlerts.results.filter(
+      (item) => new Date(item.lastMessageAt || 0).getTime() > supportTicketsSeenAt,
+    ).length,
+    [supportTicketAlerts.results, supportTicketsSeenAt],
+  );
+  const markSupportTicketsSeen = useCallback(() => {
+    const latest = supportTicketAlerts.results.reduce(
+      (max, item) => Math.max(max, new Date(item.lastMessageAt || 0).getTime() || 0),
+      0,
+    );
+    // The newest message time, not the admin's clock, so a skewed PC clock
+    // cannot hide a message that arrives a moment later.
+    const next = Math.max(latest, supportTicketsSeenAt);
+    if (next === supportTicketsSeenAt) return;
+    setSupportTicketsSeenAt(next);
+    try {
+      window.localStorage.setItem('adminSupportTicketsSeenAt', String(next));
+    } catch {
+      // Private mode: the counter just resets on the next visit.
+    }
+  }, [supportTicketAlerts.results, supportTicketsSeenAt]);
+  // New driver signups awaiting approval, and driver money (withdrawal)
+  // requests awaiting action; badge Driver Management > Pending Drivers and
+  // Driver Wallet > Withdrawal Requests, and raise a live toast.
+  const [driverRegistrationCount, setDriverRegistrationCount] = useState(0);
+  // null until the first load (see rideRequestUnreadTotal for why).
+  const [withdrawalPendingCount, setWithdrawalPendingCount] = useState(null);
+  // The badge shows only requests that came in after the admin last opened
+  // Withdrawal Requests, like the Trips badge; the page still lists them all.
+  const [lastSeenWithdrawalCount, setLastSeenWithdrawalCount] = useState(() => {
+    if (typeof window === 'undefined') return 0;
+    try {
+      return Number(window.localStorage.getItem('adminLastSeenWithdrawalCount') || 0);
+    } catch {
+      return 0;
+    }
+  });
+  const hasStoredWithdrawalSeenRef = useRef(
+    typeof window !== 'undefined' && (() => {
+      try {
+        return window.localStorage.getItem('adminLastSeenWithdrawalCount') !== null;
+      } catch {
+        return false;
+      }
+    })(),
+  );
+  const driverProfileChangeSyncRef = useRef(null);
+  const driverRegistrationSyncRef = useRef(null);
+  const withdrawalSyncRef = useRef(null);
+  // The bell's "Drivers" tab: a merged feed of driver activity (withdrawals,
+  // document/profile changes, new registrations). Unseen items stay highlighted
+  // until the admin opens the tab; each item navigates to the right page.
+  const [driverActivity, setDriverActivity] = useState({ count: 0, results: [] });
+  const driverActivitySyncRef = useRef(null);
+  const [driverActivitySeenAt, setDriverActivitySeenAt] = useState(() => {
+    if (typeof window === 'undefined') return 0;
+    return Number(window.localStorage.getItem('adminDriverActivitySeenAt') || 0);
+  });
+  // Captures the "seen" cutoff at the moment the tab opens, so rows that were
+  // new stay highlighted while the admin looks, even though opening the tab has
+  // already cleared the bell's unread dot.
+  const driverActivityViewSeenAtRef = useRef(0);
   const [rideRequestPage, setRideRequestPage] = useState(1);
   const [bookingPage, setBookingPage] = useState(1);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
@@ -667,6 +763,7 @@ const AdminLayout = () => {
   const isOwnerRoute = location.pathname.startsWith('/admin/owners') || location.pathname.startsWith('/admin/fleet');
   const isAdminChatRoute = pathMatches(location.pathname, '/admin/chat');
   const isTripsRoute = pathMatches(location.pathname, '/admin/trips');
+  const isWithdrawalsRoute = pathMatches(location.pathname, '/admin/drivers/wallet/withdrawals');
   const isOwnerBookingsRoute = pathMatches(location.pathname, '/admin/owners/bookings');
   const mode = isOwnerRoute ? OWNER_MODE : ADMIN_MODE;
 
@@ -751,14 +848,14 @@ const AdminLayout = () => {
     if (notificationTab === 'ride_requests') {
       visibleRideRequestResults.forEach((item) => dismissNotification('ride_requests', item));
       // Force badge to clear if they clear all visible ones
-      setLastSeenRideRequestCount(rideRequestUnreadTotal);
+      if (rideRequestUnreadTotal !== null) setLastSeenRideRequestCount(rideRequestUnreadTotal);
       return;
     }
 
     if (notificationTab === 'bookings') {
       visibleBookingsFeed.forEach((item) => dismissNotification('bookings', item));
       // Force badge to clear if they clear all visible ones
-      setLastSeenBookingCount(bookingUnreadTotal);
+      if (bookingUnreadTotal !== null) setLastSeenBookingCount(bookingUnreadTotal);
       return;
     }
 
@@ -788,13 +885,53 @@ const AdminLayout = () => {
   }, [isOwnerBookingsRoute, bookingUnreadTotal]);
 
   useEffect(() => {
-    if (rideRequestUnreadTotal < lastSeenRideRequestCount) {
+    if (withdrawalPendingCount === null) return;
+    // First load in this browser, or the admin is on the page: all seen.
+    // Fewer pending than seen (some were handled): lower the mark with them.
+    let next = lastSeenWithdrawalCount;
+    if (!hasStoredWithdrawalSeenRef.current || isWithdrawalsRoute) {
+      hasStoredWithdrawalSeenRef.current = true;
+      next = withdrawalPendingCount;
+    } else if (withdrawalPendingCount < lastSeenWithdrawalCount) {
+      next = withdrawalPendingCount;
+    }
+    if (next !== lastSeenWithdrawalCount) setLastSeenWithdrawalCount(next);
+    try {
+      window.localStorage.setItem('adminLastSeenWithdrawalCount', String(next));
+    } catch {
+      // Private mode: the badge just resets on the next visit.
+    }
+  }, [isWithdrawalsRoute, lastSeenWithdrawalCount, withdrawalPendingCount]);
+
+  // A browser that has never opened the admin has no "seen" count yet: take
+  // the first total as seen, so only trips and bookings after that are new.
+  const hasStoredSeenCountsRef = useRef({
+    rides: typeof window !== 'undefined' && window.localStorage.getItem('adminLastSeenRideRequestCount') !== null,
+    bookings: typeof window !== 'undefined' && window.localStorage.getItem('adminLastSeenBookingCount') !== null,
+  });
+
+  useEffect(() => {
+    if (rideRequestUnreadTotal !== null && !hasStoredSeenCountsRef.current.rides) {
+      hasStoredSeenCountsRef.current.rides = true;
+      setLastSeenRideRequestCount(rideRequestUnreadTotal);
+    }
+  }, [rideRequestUnreadTotal]);
+
+  useEffect(() => {
+    if (bookingUnreadTotal !== null && !hasStoredSeenCountsRef.current.bookings) {
+      hasStoredSeenCountsRef.current.bookings = true;
+      setLastSeenBookingCount(bookingUnreadTotal);
+    }
+  }, [bookingUnreadTotal]);
+
+  useEffect(() => {
+    if (rideRequestUnreadTotal !== null && rideRequestUnreadTotal < lastSeenRideRequestCount) {
       setLastSeenRideRequestCount(rideRequestUnreadTotal);
     }
   }, [rideRequestUnreadTotal, lastSeenRideRequestCount]);
 
   useEffect(() => {
-    if (bookingUnreadTotal < lastSeenBookingCount) {
+    if (bookingUnreadTotal !== null && bookingUnreadTotal < lastSeenBookingCount) {
       setLastSeenBookingCount(bookingUnreadTotal);
     }
   }, [bookingUnreadTotal, lastSeenBookingCount]);
@@ -809,6 +946,44 @@ const AdminLayout = () => {
       JSON.stringify(expandedSidebarGroups)
     );
   }, [expandedSidebarGroups]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem('adminDriverActivitySeenAt', String(driverActivitySeenAt));
+  }, [driverActivitySeenAt]);
+
+  // The newest item's time or now, whichever is later, so a PC clock that runs
+  // behind the server cannot leave just-seen items counted as new.
+  const markDriverActivitySeen = useCallback(() => {
+    const newest = driverActivity.results.reduce(
+      (max, item) => Math.max(max, new Date(item.createdAt || 0).getTime() || 0),
+      0,
+    );
+    setDriverActivitySeenAt((current) => Math.max(current, Date.now(), newest));
+  }, [driverActivity.results]);
+
+  const openDriverActivityTab = () => {
+    driverActivityViewSeenAtRef.current = driverActivitySeenAt;
+    setNotificationTab('drivers');
+    markDriverActivitySeen();
+  };
+
+  // The bell can open straight onto the Drivers tab (the last tab used). That
+  // counts as seeing it too, and so do items arriving while it is on screen.
+  const driverActivityOnScreen = isNotificationsOpen && notificationTab === 'drivers';
+  const wasDriverActivityOnScreenRef = useRef(false);
+  useEffect(() => {
+    if (!driverActivityOnScreen) {
+      wasDriverActivityOnScreenRef.current = false;
+      return;
+    }
+    if (!wasDriverActivityOnScreenRef.current) {
+      wasDriverActivityOnScreenRef.current = true;
+      driverActivityViewSeenAtRef.current = driverActivitySeenAt;
+    }
+    markDriverActivitySeen();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [driverActivityOnScreen, markDriverActivitySeen]);
 
   const adminSections = useMemo(() => ADMIN_SIDEBAR_SECTIONS, []);
 
@@ -852,17 +1027,24 @@ const AdminLayout = () => {
     () => filterSidebarSectionsByAccess(mode === OWNER_MODE ? ownerSections : adminSections, adminProfile),
     [adminProfile, adminSections, mode, ownerSections],
   );
-  const rideRequestUnreadCount = Math.max(0, rideRequestUnreadTotal - lastSeenRideRequestCount);
-  const bookingUnreadCount = Math.max(0, bookingUnreadTotal - lastSeenBookingCount);
+  const rideRequestUnreadCount = rideRequestUnreadTotal === null ? 0 : Math.max(0, rideRequestUnreadTotal - lastSeenRideRequestCount);
+  const withdrawalUnseenCount = withdrawalPendingCount === null ? 0 : Math.max(0, withdrawalPendingCount - lastSeenWithdrawalCount);
+  const bookingUnreadCount = bookingUnreadTotal === null ? 0 : Math.max(0, bookingUnreadTotal - lastSeenBookingCount);
   const effectiveChatUnreadCount = Math.max(0, chatUnreadCount);
+  const driverActivityUnreadCount = useMemo(
+    () => driverActivity.results.filter((item) => new Date(item.createdAt || 0).getTime() > driverActivitySeenAt).length,
+    [driverActivity.results, driverActivitySeenAt],
+  );
   const unreadCountsByPath = useMemo(
     () => ({
       '/admin/trips': rideRequestUnreadCount,
       '/admin/owners/bookings': bookingUnreadCount,
       '/admin/chat': effectiveChatUnreadCount,
-      '/admin/drivers/pending': driverProfileChangeCount,
+      '/admin/drivers/pending': driverProfileChangeCount + driverRegistrationCount,
+      '/admin/drivers/wallet/withdrawals': withdrawalUnseenCount,
+      '/admin/support/tickets': supportTicketUnseenCount,
     }),
-    [bookingUnreadCount, driverProfileChangeCount, effectiveChatUnreadCount, rideRequestUnreadCount],
+    [bookingUnreadCount, driverProfileChangeCount, driverRegistrationCount, withdrawalUnseenCount, effectiveChatUnreadCount, rideRequestUnreadCount, supportTicketUnseenCount],
   );
   const pageTitle = resolvePageTitle(location.pathname, sidebarSections, appName);
   const searchEntries = useMemo(() => flattenSearchEntries(flattenItems(sidebarSections)), [sidebarSections]);
@@ -898,19 +1080,28 @@ const AdminLayout = () => {
       ? rideRequestFeed.paginator
       : notificationTab === 'bookings'
         ? pagedBookings.paginator
-        : { current_page: 1, last_page: 1, total: chatNotifications.length };
+        : notificationTab === 'tickets'
+          ? { current_page: 1, last_page: 1, total: supportTicketAlerts.count }
+          : notificationTab === 'drivers'
+            ? { current_page: 1, last_page: 1, total: driverActivity.count }
+            : { current_page: 1, last_page: 1, total: chatNotifications.length };
 
   const totalNotificationItems =
     rideRequestUnreadCount +
     bookingUnreadCount +
-    effectiveChatUnreadCount;
+    effectiveChatUnreadCount +
+    driverActivityUnreadCount;
 
+  // Tickets and driver activity clear by being handled (or seen), not by
+  // "Flush", so they never count as flushable here.
   const currentNotificationCount =
     notificationTab === 'ride_requests'
       ? visibleRideRequestResults.length
       : notificationTab === 'bookings'
         ? pagedBookings.results.length
-        : visibleChatNotifications.length;
+        : notificationTab === 'tickets' || notificationTab === 'drivers'
+          ? 0
+          : visibleChatNotifications.length;
 
   const setMode = (nextMode) => {
     localStorage.setItem(MODE_STORAGE_KEY, nextMode);
@@ -933,11 +1124,16 @@ const AdminLayout = () => {
       if (!notificationsMenuRef.current?.contains(event.target)) {
         setIsNotificationsOpen(false);
       }
+
+      if (!ticketsMenuRef.current?.contains(event.target)) {
+        setIsTicketsOpen(false);
+      }
     };
 
     const handleCloseDropdowns = () => {
       setIsNotificationsOpen(false);
       setIsUserMenuOpen(false);
+      setIsTicketsOpen(false);
     };
 
     document.addEventListener('mousedown', handleDocumentClick);
@@ -953,6 +1149,7 @@ const AdminLayout = () => {
     setIsSearchOpen(false);
     setSearchTerm('');
     setIsNotificationsOpen(false);
+    setIsTicketsOpen(false);
   }, [location.pathname]);
 
   // Kept apart from the sync below so a failing count never blanks the chat
@@ -975,6 +1172,7 @@ const AdminLayout = () => {
       }
     };
 
+    driverProfileChangeSyncRef.current = syncDriverProfileChanges;
     syncDriverProfileChanges();
     const intervalId = window.setInterval(syncDriverProfileChanges, 30000);
     window.addEventListener('focus', syncDriverProfileChanges);
@@ -985,13 +1183,132 @@ const AdminLayout = () => {
     };
   }, [mode, location.pathname]);
 
+  // Opening the headset menu, or being on the Support Tickets page when a
+  // ticket comes in, counts as having seen it.
+  useEffect(() => {
+    if (isTicketsOpen || pathMatches(location.pathname, '/admin/support/tickets')) {
+      markSupportTicketsSeen();
+    }
+  }, [isTicketsOpen, location.pathname, markSupportTicketsSeen]);
+
+  // Support tickets awaiting a reply. Polled (so it survives a dropped socket
+  // and counts tickets raised while nobody was logged in) and re-read on every
+  // live ticket event via supportTicketSyncRef.
+  useEffect(() => {
+    if (!localStorage.getItem('adminToken') || mode !== ADMIN_MODE) {
+      setSupportTicketAlerts({ count: 0, results: [] });
+      supportTicketSyncRef.current = null;
+      return undefined;
+    }
+
+    let active = true;
+    const syncSupportTickets = async () => {
+      try {
+        const response = await adminSupportService.getAwaitingReply({ limit: 50 });
+        const data = response?.data || response || {};
+        if (active) {
+          setSupportTicketAlerts({
+            count: Math.max(0, Number(data.count || 0)),
+            results: Array.isArray(data.results) ? data.results : [],
+          });
+        }
+      } catch {
+        // Keep the last value; the next tick retries.
+      }
+    };
+    supportTicketSyncRef.current = syncSupportTickets;
+
+    syncSupportTickets();
+    const intervalId = window.setInterval(syncSupportTickets, 30000);
+    window.addEventListener('focus', syncSupportTickets);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', syncSupportTickets);
+    };
+  }, [mode, location.pathname]);
+
+  // New driver registrations and driver withdrawal (money) requests awaiting
+  // the admin. Polled (survives a dropped socket and counts events raised while
+  // nobody was logged in) and re-read on each live event via the sync refs.
+  useEffect(() => {
+    if (!localStorage.getItem('adminToken') || mode !== ADMIN_MODE) {
+      setDriverRegistrationCount(0);
+      setWithdrawalPendingCount(null);
+      setDriverActivity({ count: 0, results: [] });
+      driverRegistrationSyncRef.current = null;
+      withdrawalSyncRef.current = null;
+      driverActivitySyncRef.current = null;
+      return undefined;
+    }
+
+    let active = true;
+    const syncRegistrations = async () => {
+      try {
+        const response = await adminService.getDriverRegistrationCount();
+        if (active) {
+          setDriverRegistrationCount(Math.max(0, Number(response?.data?.count ?? response?.count ?? 0)));
+        }
+      } catch {
+        // Keep the last value; the next tick retries.
+      }
+    };
+    const syncWithdrawals = async () => {
+      try {
+        const response = await adminService.getPendingDriverWithdrawalCount();
+        if (active) {
+          setWithdrawalPendingCount(Math.max(0, Number(response?.data?.count ?? response?.count ?? 0)));
+        }
+      } catch {
+        // Keep the last value; the next tick retries.
+      }
+    };
+    const syncActivity = async () => {
+      try {
+        const response = await adminService.getDriverActivityFeed({ limit: 20 });
+        const data = response?.data || response || {};
+        if (active) {
+          setDriverActivity({
+            count: Math.max(0, Number(data.count || 0)),
+            results: Array.isArray(data.results) ? data.results : [],
+          });
+        }
+      } catch {
+        // Keep the last value; the next tick retries.
+      }
+    };
+    driverRegistrationSyncRef.current = syncRegistrations;
+    withdrawalSyncRef.current = syncWithdrawals;
+    driverActivitySyncRef.current = syncActivity;
+
+    syncRegistrations();
+    syncWithdrawals();
+    syncActivity();
+    const intervalId = window.setInterval(() => {
+      syncRegistrations();
+      syncWithdrawals();
+      syncActivity();
+    }, 30000);
+    const onFocus = () => {
+      syncRegistrations();
+      syncWithdrawals();
+      syncActivity();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [mode, location.pathname]);
+
   useEffect(() => {
     const token = localStorage.getItem('adminToken');
 
     if (!token || mode !== ADMIN_MODE) {
       setChatUnreadCount(0);
-      setRideRequestUnreadTotal(0);
-      setBookingUnreadTotal(0);
+      setRideRequestUnreadTotal(null);
+      setBookingUnreadTotal(null);
       return undefined;
     }
 
@@ -1001,14 +1318,13 @@ const AdminLayout = () => {
       try {
         const [chatResponse, rideRequestsResponse, bookingsResponse] = await Promise.all([
           getSupportConversations(token),
-          isTripsRoute
-            ? Promise.resolve(null)
-            : adminService.getRideRequests({
-              page: 1,
-              limit: NOTIFICATION_PAGE_SIZE,
-              tab: 'all',
-              search: '',
-            }),
+          // Read on the Trips page too: the total is what being there marks as seen.
+          adminService.getRideRequests({
+            page: 1,
+            limit: NOTIFICATION_PAGE_SIZE,
+            tab: 'all',
+            search: '',
+          }),
           adminService.getOwnerBookings(),
         ]);
 
@@ -1032,9 +1348,7 @@ const AdminLayout = () => {
           });
         }
         setBookingsFeed(Array.isArray(bookingsResults) ? bookingsResults : []);
-        if (!isTripsRoute) {
-          setRideRequestUnreadTotal(rideRequestTotal);
-        }
+        setRideRequestUnreadTotal(rideRequestTotal);
         setBookingUnreadTotal(bookingsTotal);
 
         const response = chatResponse;
@@ -1125,7 +1439,7 @@ const AdminLayout = () => {
           return;
         }
 
-        if (notificationTab === 'chats') {
+        if (notificationTab === 'chats' || notificationTab === 'tickets' || notificationTab === 'drivers') {
           return;
         }
 
@@ -1186,6 +1500,24 @@ const AdminLayout = () => {
 
     socketService.connect({ role: 'admin', token });
 
+    // Every live event also tells the open page to reload its data, so lists
+    // of trips, drivers, withdrawals and tickets stay current on their own.
+    const liveRefreshTopics = {
+      new_sos: ADMIN_TOPICS.sos,
+      new_driver_registration: ADMIN_TOPICS.drivers,
+      'driver:registration:new': ADMIN_TOPICS.drivers,
+      'driver:profile_change:new': ADMIN_TOPICS.drivers,
+      'driver:withdrawal:new': ADMIN_TOPICS.withdrawals,
+      new_booking: ADMIN_TOPICS.trips,
+      'support_ticket:new_message': ADMIN_TOPICS.support,
+      'support_ticket:answered': ADMIN_TOPICS.support,
+    };
+    const liveRefreshHandlers = Object.entries(liveRefreshTopics).map(([event, topic]) => {
+      const handler = () => notifyAdminDataChanged(topic);
+      socketService.on(event, handler);
+      return [event, handler];
+    });
+
     // A blocking alert() reading a field the server never sends ("Driver
     // undefined is in trouble!") - now a toast that stays until dismissed,
     // naming both people, with a way into the Safety Center.
@@ -1215,9 +1547,88 @@ const AdminLayout = () => {
       );
     });
 
-    socketService.on('new_driver_registration', (data) => {
-      console.log('New driver registration:', data);
-    });
+    // A new driver finished signup and is waiting for approval.
+    const handleDriverRegistrationNew = (data = {}) => {
+      driverRegistrationSyncRef.current?.();
+      driverActivitySyncRef.current?.();
+      toast(
+        (t) => (
+          <div className="text-[12px] leading-snug">
+            <p className="font-extrabold text-[13px] text-slate-900">New driver registered</p>
+            <p className="text-slate-600">
+              {data.name || 'Driver'}{data.phone ? ` - ${data.phone}` : ''}
+            </p>
+            {data.vehicleType || data.city ? (
+              <p className="text-slate-500">{[data.vehicleType, data.city].filter(Boolean).join(' · ')}</p>
+            ) : null}
+            <button
+              type="button"
+              className="mt-1.5 text-[11px] font-bold text-white bg-indigo-600 rounded px-2 py-1"
+              onClick={() => { toast.dismiss(t.id); navigate('/admin/drivers/pending'); }}
+            >
+              Review driver
+            </button>
+          </div>
+        ),
+        { duration: 10000, id: `driver-reg-${data.driverId || Date.now()}` },
+      );
+    };
+
+    // An approved driver re-uploaded / changed a document.
+    const handleDriverProfileChangeNew = (data = {}) => {
+      driverProfileChangeSyncRef.current?.();
+      driverActivitySyncRef.current?.();
+      toast(
+        (t) => (
+          <div className="text-[12px] leading-snug">
+            <p className="font-extrabold text-[13px] text-slate-900">Driver updated a document</p>
+            <p className="text-slate-600">
+              {data.name || 'Driver'}{data.phone ? ` - ${data.phone}` : ''}
+            </p>
+            <button
+              type="button"
+              className="mt-1.5 text-[11px] font-bold text-white bg-indigo-600 rounded px-2 py-1"
+              onClick={() => { toast.dismiss(t.id); navigate('/admin/drivers/pending'); }}
+            >
+              Review change
+            </button>
+          </div>
+        ),
+        { duration: 10000, id: `driver-doc-${data.driverId || Date.now()}` },
+      );
+    };
+
+    // A driver asked to withdraw money from their wallet.
+    const handleDriverWithdrawalNew = (data = {}) => {
+      withdrawalSyncRef.current?.();
+      driverActivitySyncRef.current?.();
+      toast(
+        (t) => (
+          <div className="text-[12px] leading-snug">
+            <p className="font-extrabold text-[13px] text-slate-900">New withdrawal request</p>
+            <p className="text-slate-600">
+              {data.name || 'Driver'}{data.phone ? ` - ${data.phone}` : ''}
+            </p>
+            {data.amount != null && data.amount !== '' ? (
+              <p className="font-semibold text-slate-700">₹{data.amount}</p>
+            ) : null}
+            <button
+              type="button"
+              className="mt-1.5 text-[11px] font-bold text-white bg-emerald-600 rounded px-2 py-1"
+              onClick={() => { toast.dismiss(t.id); navigate('/admin/drivers/wallet/withdrawals'); }}
+            >
+              Open requests
+            </button>
+          </div>
+        ),
+        { duration: 10000, id: `driver-wdr-${data.requestId || Date.now()}` },
+      );
+    };
+
+    socketService.on('new_driver_registration', handleDriverRegistrationNew);
+    socketService.on('driver:registration:new', handleDriverRegistrationNew);
+    socketService.on('driver:profile_change:new', handleDriverProfileChangeNew);
+    socketService.on('driver:withdrawal:new', handleDriverWithdrawalNew);
 
     socketService.on('new_booking', (data = {}) => {
       const label = String(data.type || '').toLowerCase() === 'parcel' ? 'Parcel delivery' : 'Ride';
@@ -1280,11 +1691,53 @@ const AdminLayout = () => {
 
     socketService.on('chat:message', handleSupportChatNotification);
 
+    // A user or driver raised a ticket or replied to one from the app.
+    const handleSupportTicketMessage = (payload = {}) => {
+      supportTicketSyncRef.current?.();
+      const onTicketsPage = pathMatches(window.location.pathname, '/admin/support/tickets');
+      if (onTicketsPage) return; // the page refreshes itself
+      const who = payload.requesterRole === 'driver' ? 'Driver' : payload.requesterRole === 'owner' ? 'Owner' : 'User';
+      toast(
+        (t) => (
+          <div className="text-[12px] leading-snug">
+            <p className="font-extrabold text-[13px] text-slate-900">
+              {payload.kind === 'created' ? `New support ticket (${who})` : `${who} replied on a ticket`}
+            </p>
+            <p className="text-slate-600">
+              {payload.requesterName || who}{payload.requesterPhone ? ` - ${payload.requesterPhone}` : ''}
+            </p>
+            {payload.title ? <p className="font-semibold text-slate-700">{payload.title}</p> : null}
+            {payload.message ? <p className="text-slate-500 line-clamp-2">{payload.message}</p> : null}
+            <button
+              type="button"
+              className="mt-1.5 text-[11px] font-bold text-white bg-indigo-600 rounded px-2 py-1"
+              onClick={() => {
+                toast.dismiss(t.id);
+                navigate(`/admin/support/tickets?ticket=${encodeURIComponent(payload.ticketCode || '')}`);
+              }}
+            >
+              Open ticket
+            </button>
+          </div>
+        ),
+        { duration: 10000, id: `ticket-${payload.ticketCode || Date.now()}` },
+      );
+    };
+    const handleSupportTicketAnswered = () => supportTicketSyncRef.current?.();
+    socketService.on('support_ticket:new_message', handleSupportTicketMessage);
+    socketService.on('support_ticket:answered', handleSupportTicketAnswered);
+
     return () => {
+      liveRefreshHandlers.forEach(([event, handler]) => socketService.off(event, handler));
       socketService.off('new_sos');
       socketService.off('new_driver_registration');
+      socketService.off('driver:registration:new', handleDriverRegistrationNew);
+      socketService.off('driver:profile_change:new', handleDriverProfileChangeNew);
+      socketService.off('driver:withdrawal:new', handleDriverWithdrawalNew);
       socketService.off('new_booking');
       socketService.off('chat:message', handleSupportChatNotification);
+      socketService.off('support_ticket:new_message', handleSupportTicketMessage);
+      socketService.off('support_ticket:answered', handleSupportTicketAnswered);
     };
   }, [isAdminChatRoute, navigate]);
 
@@ -1412,6 +1865,109 @@ const AdminLayout = () => {
 
           <div className="flex flex-1 items-center justify-end gap-3">
             <AdminThemeToggle />
+            <div ref={ticketsMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setIsTicketsOpen((current) => !current)}
+                className="relative group flex items-center justify-center rounded h-9 w-9 text-slate-400 transition-all hover:bg-slate-50 hover:text-slate-900"
+                title="Support tickets"
+              >
+                <Headset size={19} strokeWidth={2} />
+                {supportTicketUnseenCount > 0 ? (
+                  <span className="absolute -right-1 -top-1 inline-flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-rose-500 px-1 text-[8px] font-semibold leading-none text-white ring-2 ring-white">
+                    {supportTicketUnseenCount > 99 ? '99+' : supportTicketUnseenCount}
+                  </span>
+                ) : null}
+              </button>
+
+              {/* notification-dropdown opts out of adminTheme.css's 18px rule for
+                  every header span/button, which blew this list up. */}
+              <div
+                className={`notification-dropdown absolute right-0 top-full z-40 mt-2 w-[300px] max-h-[420px] flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl transition-all duration-300 ${isTicketsOpen ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0 pointer-events-none'
+                  }`}
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/60 px-3 py-2 shrink-0">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-md bg-indigo-600 text-white">
+                      <Headset size={13} />
+                    </span>
+                    <div>
+                      <p className="text-[12px] font-semibold leading-tight text-slate-900">Support Tickets</p>
+                      <p className="text-[10px] font-normal leading-tight text-slate-400">User &amp; driver support</p>
+                    </div>
+                  </div>
+                  {supportTicketUnseenCount > 0 ? (
+                    <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-semibold text-white">
+                      {supportTicketUnseenCount > 99 ? '99+' : supportTicketUnseenCount}
+                    </span>
+                  ) : null}
+                </div>
+                {/* Two tabs: riders on one side, drivers (and vehicle owners) on the other. */}
+                <div className="flex shrink-0 border-b border-slate-100 px-2">
+                  {ticketTabs.map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setTicketTab(tab.key)}
+                      className={`flex flex-1 items-center justify-center gap-1.5 border-b-2 py-1.5 text-[11px] font-semibold transition-colors ${ticketTab === tab.key ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
+                    >
+                      {tab.label}
+                      <span className={`rounded-full px-1.5 text-[9px] font-semibold leading-4 ${ticketTab === tab.key ? 'bg-indigo-50 text-indigo-600' : 'bg-slate-100 text-slate-500'}`}>
+                        {tab.items.length}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <div className="flex-1 overflow-y-auto">
+                  {activeTicketItems.length === 0 ? (
+                    <div className="px-4 py-6 text-center">
+                      <Headset size={20} className="mx-auto mb-1.5 text-slate-300" />
+                      <p className="text-[11px] font-medium text-slate-600">
+                        No pending {ticketTab === 'driver' ? 'driver' : 'user'} tickets
+                      </p>
+                      <p className="text-[10px] text-slate-400">New support tickets will appear here.</p>
+                    </div>
+                  ) : (
+                    activeTicketItems.map((item) => (
+                      <button
+                        key={item.ticketCode}
+                        type="button"
+                        onClick={() => {
+                          setIsTicketsOpen(false);
+                          navigate(`/admin/support/tickets?ticket=${encodeURIComponent(item.ticketCode || '')}`);
+                        }}
+                        className="flex w-full items-center gap-2 border-b border-slate-50 px-3 py-1.5 text-left transition-colors hover:bg-slate-50"
+                      >
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-[10px] font-semibold text-indigo-700">
+                          {String(item.requesterName || '?').trim().charAt(0).toUpperCase() || '?'}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-1.5">
+                            <span className="truncate text-[11.5px] font-medium leading-4 text-slate-800">{item.requesterName || 'User'}</span>
+                            {String(item.requesterRole || '').toLowerCase() === 'owner' ? (
+                              <span className="shrink-0 rounded bg-amber-50 px-1 text-[9px] font-medium leading-4 text-amber-700">owner</span>
+                            ) : null}
+                          </span>
+                          <span className="block truncate text-[10.5px] leading-4 text-slate-500">
+                            {item.title}{item.lastMessage ? ` · ${item.lastMessage}` : ''}
+                          </span>
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsTicketsOpen(false);
+                    navigate('/admin/support/tickets');
+                  }}
+                  className="shrink-0 border-t border-slate-100 bg-slate-50/60 px-3 py-2 text-center text-[11px] font-medium text-indigo-600 transition-colors hover:bg-indigo-50"
+                >
+                  View all tickets
+                </button>
+              </div>
+            </div>
             <div ref={notificationsMenuRef} className="relative">
               <button
                 type="button"
@@ -1491,6 +2047,20 @@ const AdminLayout = () => {
                         }`}
                     >
                       Chats
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openDriverActivityTab}
+                      className={`relative flex-1 rounded px-1.5 py-1 text-[9px] font-medium transition-all ${notificationTab === 'drivers'
+                        ? 'bg-slate-900 text-white shadow-sm'
+                        : 'text-slate-500 hover:text-slate-900'
+                        }`}
+                    >
+                      {/* Only unseen items: the number clears once the admin has looked. */}
+                      Drivers{driverActivityUnreadCount > 0 ? ` (${driverActivityUnreadCount > 99 ? '99+' : driverActivityUnreadCount})` : ''}
+                      {driverActivityUnreadCount > 0 ? (
+                        <span className="absolute -right-0.5 -top-0.5 inline-flex h-1.5 w-1.5 rounded-full bg-rose-500" />
+                      ) : null}
                     </button>
                   </div>
                 </div>
@@ -1597,6 +2167,91 @@ const AdminLayout = () => {
                         </button>
                       ))}
                     </div>
+                  ) : notificationTab === 'tickets' ? (
+                    supportTicketAlerts.results.length === 0 ? (
+                      <div className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-8 text-center">
+                        <p className="text-sm font-semibold text-slate-900">No tickets waiting</p>
+                        <p className="mt-1 text-xs font-medium text-slate-500">User and driver tickets that need a reply show up here.</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {supportTicketAlerts.results.map((item) => (
+                          <button
+                            key={item.ticketCode}
+                            type="button"
+                            onClick={() => {
+                              navigate(`/admin/support/tickets?ticket=${encodeURIComponent(item.ticketCode)}`);
+                              setIsNotificationsOpen(false);
+                            }}
+                            className="relative w-full rounded-2xl border border-slate-100 bg-white px-4 py-3 text-left transition-all hover:border-indigo-200 hover:bg-indigo-50/40"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="truncate text-[12px] font-semibold text-slate-900">
+                                  {item.requesterName || 'Requester'} · {item.title || 'Support ticket'}
+                                </p>
+                                <p className="truncate text-[11px] font-medium text-slate-500">{item.lastMessage}</p>
+                              </div>
+                              <span className="shrink-0 rounded bg-rose-50 px-2 py-1 text-[10px] font-semibold text-rose-700">
+                                {item.requesterRole}
+                              </span>
+                            </div>
+                            <div className="mt-2 flex items-center justify-end text-[11px] font-semibold text-slate-400">
+                              <span>{formatRelativeAdminTime(item.lastMessageAt)}</span>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )
+                  ) : notificationTab === 'drivers' ? (
+                    driverActivity.results.length === 0 ? (
+                      <div className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-8 text-center">
+                        <p className="text-sm font-semibold text-slate-900">No driver activity</p>
+                        <p className="mt-1 text-xs font-medium text-slate-500">Withdrawals, document changes and new driver signups show up here.</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {driverActivity.results.map((item) => {
+                          const isUnread = new Date(item.createdAt || 0).getTime() > driverActivityViewSeenAtRef.current;
+                          const tone = item.type === 'withdrawal'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : item.type === 'registration'
+                              ? 'bg-sky-50 text-sky-700'
+                              : 'bg-indigo-50 text-indigo-700';
+                          const label = item.type === 'withdrawal' ? 'Withdrawal' : item.type === 'registration' ? 'New driver' : 'Document';
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => {
+                                navigate(item.navigateTo || '/admin/drivers/pending');
+                                setIsNotificationsOpen(false);
+                              }}
+                              className={`relative w-full rounded-2xl border px-4 py-3 text-left transition-all hover:border-indigo-200 hover:bg-indigo-50/40 ${isUnread ? 'border-rose-200 bg-rose-50/40' : 'border-slate-100 bg-white'}`}
+                            >
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <p className="truncate text-[12px] font-semibold text-slate-900">
+                                    {item.driverName || 'Driver'}{item.driverPhone ? ` · ${item.driverPhone}` : ''}
+                                  </p>
+                                  <p className="truncate text-[11px] font-medium text-slate-500">
+                                    {item.title}{item.subtitle ? ` — ${item.subtitle}` : ''}
+                                  </p>
+                                </div>
+                                <span className={`shrink-0 rounded px-2 py-1 text-[10px] font-semibold ${tone}`}>{label}</span>
+                              </div>
+                              <div className="mt-2 flex items-center justify-between text-[11px] font-semibold text-slate-400">
+                                <span>{isUnread ? 'New' : ''}</span>
+                                <span>{formatRelativeAdminTime(item.createdAt)}</span>
+                              </div>
+                              {isUnread ? (
+                                <span className="absolute right-3 top-3 inline-flex h-2 w-2 rounded-full bg-rose-500" />
+                              ) : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )
                   ) : visibleChatNotifications.length === 0 ? (
                     <div className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-8 text-center">
                       <p className="text-sm font-semibold text-slate-900">No new chats found</p>

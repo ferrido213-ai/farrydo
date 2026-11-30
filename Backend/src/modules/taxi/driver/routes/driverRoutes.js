@@ -126,6 +126,12 @@ import {
   savePoolingOnboardingDetailsRequest,
   uploadPoolingOnboardingImageRequest,
 } from "../controllers/driverController.js";
+import {
+  getVehicleDocumentTemplates,
+  getMyVehicles,
+  addMyVehicle,
+  switchActiveVehicle,
+} from "../controllers/driverVehicleController.js";
 import { triggerDriverSosAlert } from '../../safety/controllers/safetyController.js';
 import { listActiveSurges } from '../../services/surgeService.js';
 import { Driver } from '../models/Driver.js';
@@ -413,6 +419,10 @@ driverRouter.patch(
   authenticate(["driver"]),
   asyncHandler(updateDriverVehicle),
 );
+driverRouter.get("/vehicle-documents", authenticate(["driver"]), asyncHandler(getVehicleDocumentTemplates));
+driverRouter.get("/vehicles", authenticate(["driver"]), asyncHandler(getMyVehicles));
+driverRouter.post("/vehicles", authenticate(["driver"]), asyncHandler(addMyVehicle));
+driverRouter.patch("/active-vehicle", authenticate(["driver"]), asyncHandler(switchActiveVehicle));
 driverRouter.get("/approval-status", asyncHandler(getDriverApprovalStatus));
 driverRouter.get(
   "/fleet/dashboard",

@@ -18,6 +18,7 @@ const StatusToggle = ({ status, onToggle }) => (
 
 import UserModal from './UserModal';
 import { adminService } from '../../services/adminService';
+import { ADMIN_TOPICS, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 
 const GENDER_LABELS = {
   male: 'Male',
@@ -52,15 +53,22 @@ const UserList = () => {
     nextSearch = searchTerm,
     nextReferralSource = referralSource,
     nextEmployeeId = selectedEmployeeId,
+    silent = false,
   } = {}) => {
-    const requestId = latestRequestId.current + 1;
+    // A silent refresh does not claim a new request id, so it never cancels a
+    // visible load in flight and is dropped if one starts while it runs.
+    const requestId = silent ? latestRequestId.current : latestRequestId.current + 1;
     latestRequestId.current = requestId;
     const showInitialLoader = !hasLoadedUsersRef.current;
 
+    if (silent && showInitialLoader) return;
+
     try {
-      setIsLoading(showInitialLoader);
-      setIsRefreshing(!showInitialLoader);
-      setError(null);
+      if (!silent) {
+        setIsLoading(showInitialLoader);
+        setIsRefreshing(!showInitialLoader);
+        setError(null);
+      }
       const resData = await adminService.getUsers(nextPage, nextLimit, String(nextSearch || '').trim(), {
         referralSource: nextReferralSource,
         employeeId: nextEmployeeId,
@@ -84,14 +92,14 @@ const UserList = () => {
         setUsers(mapped);
         setPaginator(resData.data?.paginator || null);
         hasLoadedUsersRef.current = true;
-      } else {
+      } else if (!silent) {
         setError(resData.message || 'Failed to fetch users');
       }
     } catch (err) {
-      if (requestId !== latestRequestId.current) return;
+      if (silent || requestId !== latestRequestId.current) return;
       setError(err.message || 'Network error');
     } finally {
-      if (requestId === latestRequestId.current) {
+      if (!silent && requestId === latestRequestId.current) {
         setIsLoading(false);
         setIsRefreshing(false);
       }
@@ -143,6 +151,11 @@ const UserList = () => {
 
     return () => window.clearTimeout(timeoutId);
   }, [fetchUsers, page, itemsPerPage, referralSource, searchTerm, selectedEmployeeId]);
+
+  useAdminAutoRefresh(() => fetchUsers({ silent: true }), {
+    topics: [ADMIN_TOPICS.users],
+    intervalMs: 30000,
+  });
 
   useEffect(() => {
     const closeMenu = () => setActiveMenu(null);
