@@ -32,6 +32,8 @@ import { RentalBookingRequest } from '../models/RentalBookingRequest.js';
 import { PoolingRoute } from '../models/PoolingRoute.js';
 import { RentalVehicleType } from '../models/RentalVehicleType.js';
 import { RentalQuoteRequest } from '../models/RentalQuoteRequest.js';
+import { PoolingBooking } from '../models/PoolingBooking.js';
+import { PoolingVehicle } from '../models/PoolingVehicle.js';
 import { SetPrice } from '../models/SetPrice.js';
 import { describeRidePayment } from '../../services/paymentLedgerService.js';
 import { ServiceLocation } from '../models/ServiceLocation.js';
@@ -12901,4 +12903,61 @@ export const getAdminEarningDetails = async (query = {}) => {
     default:
       return rideResult('Total commission', 'Commission Ferrido earned on each completed trip.', rides, 'Commission', money(summary.adminCommission));
   }
+};
+
+/**
+ * Counts behind the admin sidebar badges that have no page-specific count
+ * endpoint. Pending items stay counted until they are handled; the feed-type
+ * totals (deliveries, pooling bookings, wallet top-ups, referrals) are turned
+ * into "new since last visit" by the panel.
+ */
+export const getSidebarCounts = async () => {
+  const [
+    deliveries,
+    rentalRequestsPending,
+    rentalQuotesPending,
+    poolingBookings,
+    poolingDriversPending,
+    sosBySource,
+    driverTopUps,
+    userTopUps,
+    referredUsers,
+    referredDrivers,
+  ] = await Promise.all([
+    Ride.countDocuments({ serviceType: 'parcel' }),
+    RentalBookingRequest.countDocuments({ status: 'pending' }),
+    RentalQuoteRequest.countDocuments({ status: 'pending' }),
+    PoolingBooking.countDocuments({}),
+    PoolingVehicle.countDocuments({ approve: false }),
+    SafetyAlert.aggregate([
+      { $match: { status: 'active' } },
+      { $group: { _id: '$sourceApp', count: { $sum: 1 } } },
+    ]),
+    WalletTransaction.countDocuments({ type: 'top_up' }),
+    // A rider top-up is a wallet credit paid through a gateway.
+    UserWallet.aggregate([
+      { $unwind: '$transactions' },
+      { $match: { 'transactions.kind': 'credit', 'transactions.providerPaymentId': { $nin: ['', null] } } },
+      { $count: 'count' },
+    ]),
+    User.countDocuments({ referredBy: { $ne: null } }),
+    Driver.countDocuments({ referredBy: { $ne: null } }),
+  ]);
+
+  const sos = { user: 0, driver: 0 };
+  for (const row of sosBySource) {
+    // Alerts from before sourceApp was recorded came from the rider app.
+    sos[row._id === 'driver' ? 'driver' : 'user'] += row.count;
+  }
+
+  return {
+    deliveries,
+    rental_requests_pending: rentalRequestsPending,
+    rental_quotes_pending: rentalQuotesPending,
+    pooling_bookings: poolingBookings,
+    pooling_drivers_pending: poolingDriversPending,
+    sos_active: { ...sos, total: sos.user + sos.driver },
+    wallet_top_ups: driverTopUps + (userTopUps[0]?.count || 0),
+    referrals: referredUsers + referredDrivers,
+  };
 };

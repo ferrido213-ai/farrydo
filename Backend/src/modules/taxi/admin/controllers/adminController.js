@@ -487,6 +487,10 @@ export const getDriverProfileChangeCount = asyncHandler(async (req, res) => {
   ok(res, await adminService.countPendingDriverProfileChanges(req.auth?.admin));
 });
 
+export const getSidebarCounts = asyncHandler(async (_req, res) => {
+  ok(res, await adminService.getSidebarCounts());
+});
+
 export const getDriverRegistrationCount = asyncHandler(async (req, res) => {
   ok(res, await adminService.countPendingDriverRegistrations(req.auth?.admin));
 });

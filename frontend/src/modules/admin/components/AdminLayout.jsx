@@ -15,6 +15,7 @@ import toast from 'react-hot-toast';
 import AdminSplashScreen from './AdminSplashScreen';
 import AdminThemeToggle from '../theme/AdminThemeToggle';
 import { ADMIN_TOPICS, notifyAdminDataChanged } from '../utils/adminLiveRefresh';
+import { useSidebarExtraCounts } from '../utils/useSidebarExtraCounts';
 import {
   Bell,
   Headset,
@@ -1035,8 +1036,13 @@ const AdminLayout = () => {
     () => driverActivity.results.filter((item) => new Date(item.createdAt || 0).getTime() > driverActivitySeenAt).length,
     [driverActivity.results, driverActivitySeenAt],
   );
+  const extraSidebarCounts = useSidebarExtraCounts({
+    enabled: mode === ADMIN_MODE && Boolean(localStorage.getItem('adminToken')),
+    pathname: location.pathname,
+  });
   const unreadCountsByPath = useMemo(
     () => ({
+      ...extraSidebarCounts,
       '/admin/trips': rideRequestUnreadCount,
       '/admin/owners/bookings': bookingUnreadCount,
       '/admin/chat': effectiveChatUnreadCount,
@@ -1044,7 +1050,7 @@ const AdminLayout = () => {
       '/admin/drivers/wallet/withdrawals': withdrawalUnseenCount,
       '/admin/support/tickets': supportTicketUnseenCount,
     }),
-    [bookingUnreadCount, driverProfileChangeCount, driverRegistrationCount, withdrawalUnseenCount, effectiveChatUnreadCount, rideRequestUnreadCount, supportTicketUnseenCount],
+    [bookingUnreadCount, driverProfileChangeCount, driverRegistrationCount, withdrawalUnseenCount, effectiveChatUnreadCount, rideRequestUnreadCount, supportTicketUnseenCount, extraSidebarCounts],
   );
   const pageTitle = resolvePageTitle(location.pathname, sidebarSections, appName);
   const searchEntries = useMemo(() => flattenSearchEntries(flattenItems(sidebarSections)), [sidebarSections]);

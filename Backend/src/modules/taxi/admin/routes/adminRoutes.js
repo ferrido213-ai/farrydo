@@ -118,6 +118,7 @@ import {
   getDeletedDrivers,
   getDriverDeletionRequests,
   getDriverProfileChangeCount,
+  getSidebarCounts,
   getDriverRegistrationCount,
   getPendingDriverWithdrawalCount,
   getDriverActivityFeed,
@@ -329,6 +330,7 @@ adminRouter.post('/admin/drivers/bulk-import', bulkImportDrivers);
 adminRouter.get('/admin/drivers/deleted', authenticate(['admin']), getDeletedDrivers);
 adminRouter.get('/admin/drivers/delete-requests', authenticate(['admin']), getDriverDeletionRequests);
 adminRouter.get('/admin/drivers/profile-change-requests/count', authenticate(['admin']), getDriverProfileChangeCount);
+adminRouter.get('/admin/sidebar-counts', authenticate(['admin']), getSidebarCounts);
 adminRouter.get('/admin/drivers/registrations/pending/count', authenticate(['admin']), getDriverRegistrationCount);
 adminRouter.get('/admin/drivers/activity-feed', authenticate(['admin']), getDriverActivityFeed);
 adminRouter.patch('/admin/drivers/:id/vehicles/:vehicleId', authenticate(['admin']), reviewDriverVehicle);
