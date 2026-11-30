@@ -173,6 +173,8 @@ const VerifyOTP = () => {
         notifyAuthReady();
         syncPushTokens();
         sessionStorage.removeItem(PENDING_OTP_PHONE_KEY);
+        // An existing rider who tapped Register is simply signed in.
+        sessionStorage.removeItem('pendingUserSignupProfile');
 
         // Successful login for existing user triggers permissions flow
         setTimeout(() => setShowPermissions(true), 800);

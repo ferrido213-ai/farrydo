@@ -200,6 +200,14 @@ const Login = () => {
                   Continue with Phone Number →
                 </motion.button>
 
+                <button
+                  type="button"
+                  onClick={() => navigate('/taxi/user/signup')}
+                  className="w-full text-[13px] font-bold login-primary-text hover:underline cursor-pointer"
+                >
+                  New here? Register
+                </button>
+
                 <p className="text-[11px] login-subtitle font-medium leading-relaxed">
                   By continuing, you agree that you have read and accept our{' '}
                   <Link to="/terms" className="login-primary-text font-bold hover:underline">T&Cs</Link> and{' '}
