@@ -7,8 +7,8 @@ import { useAdminAutoRefresh } from './adminLiveRefresh';
  * referrals, all read from one /admin/sidebar-counts call.
  *
  * Pending queues (rental requests and quotes, pooling drivers awaiting
- * approval, active SOS from the rider and driver apps) show their full count
- * until handled. Feeds that only grow (deliveries, pooling bookings, wallet
+ * approval, active SOS from the rider and driver apps, website enquiries still
+ * marked new) show their full count until handled. Feeds that only grow (deliveries, pooling bookings, wallet
  * top-ups, referral sign-ups) show what arrived since the admin last opened
  * that page, remembered per browser like the trip and withdrawal badges.
  */
@@ -89,6 +89,7 @@ export const useSidebarExtraCounts = ({ enabled, pathname }) => {
       '/admin/pricing/rental-quotes': Number(counts.rental_quotes_pending || 0),
       '/admin/pooling/pending-drivers': Number(counts.pooling_drivers_pending || 0),
       '/admin/safety': Number(counts.sos_active?.total || 0),
+      '/admin/settings/cms/enquiries': Number(counts.enquiries_new || 0),
     };
   }, [counts, seen]);
 };

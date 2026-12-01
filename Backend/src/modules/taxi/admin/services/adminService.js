@@ -34,6 +34,7 @@ import { RentalVehicleType } from '../models/RentalVehicleType.js';
 import { RentalQuoteRequest } from '../models/RentalQuoteRequest.js';
 import { PoolingBooking } from '../models/PoolingBooking.js';
 import { PoolingVehicle } from '../models/PoolingVehicle.js';
+import { WebsiteEnquiry } from '../models/WebsiteEnquiry.js';
 import { SetPrice } from '../models/SetPrice.js';
 import { describeRidePayment } from '../../services/paymentLedgerService.js';
 import { ServiceLocation } from '../models/ServiceLocation.js';
@@ -12923,6 +12924,7 @@ export const getSidebarCounts = async () => {
     userTopUps,
     referredUsers,
     referredDrivers,
+    enquiriesNew,
   ] = await Promise.all([
     Ride.countDocuments({ serviceType: 'parcel' }),
     RentalBookingRequest.countDocuments({ status: 'pending' }),
@@ -12942,6 +12944,8 @@ export const getSidebarCounts = async () => {
     ]),
     User.countDocuments({ referredBy: { $ne: null } }),
     Driver.countDocuments({ referredBy: { $ne: null } }),
+    // Website form leads (partner, driver, contact...) nobody has picked up yet.
+    WebsiteEnquiry.countDocuments({ status: 'new' }),
   ]);
 
   const sos = { user: 0, driver: 0 };
@@ -12959,5 +12963,6 @@ export const getSidebarCounts = async () => {
     sos_active: { ...sos, total: sos.user + sos.driver },
     wallet_top_ups: driverTopUps + (userTopUps[0]?.count || 0),
     referrals: referredUsers + referredDrivers,
+    enquiries_new: enquiriesNew,
   };
 };
