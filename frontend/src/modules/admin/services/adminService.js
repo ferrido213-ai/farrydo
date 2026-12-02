@@ -71,6 +71,7 @@ export const adminService = {
   getDriverDeleteRequests: () => api.get('/admin/drivers/delete-requests'),
   getDriverProfileChangeCount: () => api.get('/admin/drivers/profile-change-requests/count'),
   getSidebarCounts: () => api.get('/admin/sidebar-counts'),
+  getOwnerDashboard: () => api.get('/admin/owner-management/dashboard'),
   getDriverRegistrationCount: () => api.get('/admin/drivers/registrations/pending/count'),
   getPendingDriverWithdrawalCount: () => api.get('/admin/wallet/drivers/withdrawals/pending/count'),
   getDriverActivityFeed: (params = {}) => api.get('/admin/drivers/activity-feed', { params }),

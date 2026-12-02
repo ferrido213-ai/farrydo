@@ -4121,47 +4121,96 @@ export const createUser = async (payload) => {
 };
 
 export const getOwnerDashboardData = async () => {
+  // The Fleet Console reports on fleet owners: their vehicles, the drivers
+  // attached to them and the rides those drivers completed. Fleets and every
+  // earnings figure used to be hard-coded zeros.
+  const istDay = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const startOfToday = new Date(`${istDay}T00:00:00+05:30`);
+  const ownerDriverFilter = { owner_id: { $ne: null } };
+
   const [
     totalOwners,
     approvedOwners,
+    fleetByStatus,
     totalDrivers,
     approvedDrivers,
-    todayRides,
+    ownerDriverIds,
   ] = await Promise.all([
     Owner.countDocuments(),
     Owner.countDocuments({ approve: true }),
-    Driver.countDocuments(),
-    Driver.countDocuments({ approve: true }),
-    Ride.countDocuments({
-      createdAt: {
-        $gte: new Date(new Date().setHours(0, 0, 0, 0)),
-        $lt: new Date(new Date().setHours(23, 59, 59, 999)),
-      },
-    }),
+    FleetVehicle.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+    Driver.countDocuments(ownerDriverFilter),
+    Driver.countDocuments({ ...ownerDriverFilter, approve: true }),
+    Driver.distinct('_id', ownerDriverFilter),
   ]);
+
+  const fleets = { pending: 0, approved: 0, rejected: 0 };
+  let totalFleets = 0;
+  for (const row of fleetByStatus) {
+    totalFleets += row.count;
+    if (fleets[row._id] !== undefined) fleets[row._id] += row.count;
+  }
+
+  // Same money rules as the main dashboard: completed rides, commission as
+  // stored (else fare minus driver earnings), cash vs online by payment method.
+  const summarize = (match) => Ride.aggregate([
+    { $match: match },
+    {
+      $group: {
+        _id: null,
+        total: { $sum: { $ifNull: ['$fare', 0] } },
+        cash: { $sum: { $cond: [{ $eq: [{ $toLower: { $ifNull: ['$paymentMethod', 'cash'] } }, 'cash'] }, { $ifNull: ['$fare', 0] }, 0] } },
+        online: { $sum: { $cond: [{ $eq: [{ $toLower: { $ifNull: ['$paymentMethod', ''] } }, 'online'] }, { $ifNull: ['$fare', 0] }, 0] } },
+        commission: {
+          $sum: {
+            $ifNull: [
+              '$commissionAmount',
+              { $max: [{ $subtract: [{ $ifNull: ['$fare', 0] }, { $ifNull: ['$driverEarnings', 0] }] }, 0] },
+            ],
+          },
+        },
+        driverEarnings: { $sum: { $ifNull: ['$driverEarnings', 0] } },
+      },
+    },
+  ]).then((rows) => rows[0] || {});
+
+  const completedByFleetDrivers = { status: RIDE_STATUS.COMPLETED, driverId: { $in: ownerDriverIds } };
+  const [today, overall] = await Promise.all([
+    summarize({
+      ...completedByFleetDrivers,
+      $or: [
+        { completedAt: { $gte: startOfToday } },
+        { completedAt: null, updatedAt: { $gte: startOfToday } },
+      ],
+    }),
+    summarize(completedByFleetDrivers),
+  ]);
+  const money = (value) => Number(Number(value || 0).toFixed(2));
 
   return {
     total_owners: totalOwners,
     approved_owners: approvedOwners,
-    pending_owners: totalOwners - approvedOwners,
+    pending_owners: Math.max(0, totalOwners - approvedOwners),
+    total_fleets: totalFleets,
+    approved_fleets: fleets.approved,
+    pending_fleets: fleets.pending,
     total_drivers: totalDrivers,
     approved_drivers: approvedDrivers,
-    pending_drivers: totalDrivers - approvedDrivers,
-    total_fleets: 0, // Placeholder
-    approved_fleets: 0,
-    pending_fleets: 0,
-    today_earnings: 0,
-    today_cash: 0,
+    pending_drivers: Math.max(0, totalDrivers - approvedDrivers),
+    today_earnings: money(today.total),
+    today_cash: money(today.cash),
+    // Rides are paid in cash or online; there is no wallet tender for a ride.
     today_wallet: 0,
-    today_online: 0,
-    admin_commission: 0,
-    driver_earnings: 0,
-    overall_earnings: 0,
-    overall_cash: 0,
+    today_online: money(today.online),
+    admin_commission: money(today.commission),
+    driver_earnings: money(today.driverEarnings),
+    overall_earnings: money(overall.total),
+    overall_cash: money(overall.cash),
     overall_wallet: 0,
-    overall_online: 0,
-    overall_admin_comm: 0,
-    overall_owner_earnings: 0,
+    overall_online: money(overall.online),
+    overall_admin_comm: money(overall.commission),
+    // What the fleet earned after commission across its drivers' rides.
+    overall_owner_earnings: money(overall.driverEarnings),
   };
 };
 
