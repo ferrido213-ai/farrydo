@@ -4121,9 +4121,7 @@ export const createUser = async (payload) => {
 };
 
 export const getOwnerDashboardData = async () => {
-  // The Fleet Console reports on fleet owners: their vehicles and the rides
-  // completed by drivers attached to them. Fleets and every earnings figure
-  // used to be hard-coded zeros.
+  // Fleets and every earnings figure here used to be hard-coded zeros.
   const istDay = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const startOfToday = new Date(`${istDay}T00:00:00+05:30`);
   const ownerDriverFilter = { owner_id: { $ne: null } };
@@ -4175,16 +4173,19 @@ export const getOwnerDashboardData = async () => {
     },
   ]).then((rows) => rows[0] || {});
 
-  const completedByFleetDrivers = { status: RIDE_STATUS.COMPLETED, driverId: { $in: ownerDriverIds } };
-  const [today, overall] = await Promise.all([
+  // Earnings cover every completed ride on the platform; only Owner Earnings
+  // is limited to rides by drivers who belong to a fleet owner.
+  const completed = { status: RIDE_STATUS.COMPLETED };
+  const [today, overall, fleetOverall] = await Promise.all([
     summarize({
-      ...completedByFleetDrivers,
+      ...completed,
       $or: [
         { completedAt: { $gte: startOfToday } },
         { completedAt: null, updatedAt: { $gte: startOfToday } },
       ],
     }),
-    summarize(completedByFleetDrivers),
+    summarize(completed),
+    summarize({ ...completed, driverId: { $in: ownerDriverIds } }),
   ]);
   const money = (value) => Number(Number(value || 0).toFixed(2));
 
@@ -4210,8 +4211,8 @@ export const getOwnerDashboardData = async () => {
     overall_wallet: 0,
     overall_online: money(overall.online),
     overall_admin_comm: money(overall.commission),
-    // What the fleet earned after commission across its drivers' rides.
-    overall_owner_earnings: money(overall.driverEarnings),
+    // What fleets earned after commission across their drivers' rides.
+    overall_owner_earnings: money(fleetOverall.driverEarnings),
   };
 };
 
