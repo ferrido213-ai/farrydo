@@ -4121,9 +4121,9 @@ export const createUser = async (payload) => {
 };
 
 export const getOwnerDashboardData = async () => {
-  // The Fleet Console reports on fleet owners: their vehicles, the drivers
-  // attached to them and the rides those drivers completed. Fleets and every
-  // earnings figure used to be hard-coded zeros.
+  // The Fleet Console reports on fleet owners: their vehicles and the rides
+  // completed by drivers attached to them. Fleets and every earnings figure
+  // used to be hard-coded zeros.
   const istDay = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const startOfToday = new Date(`${istDay}T00:00:00+05:30`);
   const ownerDriverFilter = { owner_id: { $ne: null } };
@@ -4139,8 +4139,9 @@ export const getOwnerDashboardData = async () => {
     Owner.countDocuments(),
     Owner.countDocuments({ approve: true }),
     FleetVehicle.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
-    Driver.countDocuments(ownerDriverFilter),
-    Driver.countDocuments({ ...ownerDriverFilter, approve: true }),
+    // The driver cards open the full driver lists, so they count every driver.
+    Driver.countDocuments(),
+    Driver.countDocuments({ approve: true }),
     Driver.distinct('_id', ownerDriverFilter),
   ]);
 
