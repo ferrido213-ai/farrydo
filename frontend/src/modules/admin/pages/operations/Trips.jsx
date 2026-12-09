@@ -41,6 +41,13 @@ const normalizeTab = (tab) => {
   return tab.toLowerCase();
 };
 
+// The trip's fare in rupees, or '--' when the ride has none yet.
+const formatFare = (value) => {
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount <= 0) return '--';
+  return `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+};
+
 const normalizeRow = (row = {}) => ({
   id: String(row._id || row.id || row.requestId || Math.random()),
   requestId: row.requestId || row.request_id || row.ride_request_id || '--',
@@ -53,6 +60,7 @@ const normalizeRow = (row = {}) => ({
   // How it was actually paid, e.g. "Paid online via Razorpay (booked as cash)".
   paymentDetail: row.paymentDetail || '',
   paymentReference: row.paymentReference || '',
+  fare: row.fare ?? row.total_amount ?? row.totalAmount ?? row.amount ?? 0,
 });
 
 const TripDetailsModal = ({ trip, onClose }) => {
@@ -93,6 +101,10 @@ const TripDetailsModal = ({ trip, onClose }) => {
               <p className="text-[13px] font-bold text-gray-900 capitalize">{String(trip.paymentOption).toLowerCase()}</p>
               {trip.paymentDetail ? <p className="text-[11px] text-gray-500 mt-0.5">{trip.paymentDetail}</p> : null}
               {trip.paymentReference ? <p className="text-[10px] text-gray-400 font-mono break-all">Ref. {trip.paymentReference}</p> : null}
+            </div>
+            <div>
+              <p className="text-[11px] uppercase tracking-wider font-bold text-gray-400 mb-1">Trip Price</p>
+              <p className="text-[15px] font-black text-gray-900">{formatFare(trip.fare)}</p>
             </div>
             <div className="col-span-2 pt-2 border-t border-gray-50">
               <p className="text-[11px] uppercase tracking-wider font-bold text-gray-400 mb-2">Trip Status</p>
@@ -151,6 +163,7 @@ const handlePrintInvoice = (trip) => {
           <tr><th>Driver</th><td>${trip.driverName}</td></tr>
           <tr><th>Transport Type</th><td style="text-transform: capitalize;">${String(trip.transportType).toLowerCase()}</td></tr>
           <tr><th>Payment Method</th><td style="text-transform: capitalize;">${String(trip.paymentOption).toLowerCase()}${trip.paymentDetail ? ` - ${trip.paymentDetail}` : ''}${trip.paymentReference ? ` (Ref. ${trip.paymentReference})` : ''}</td></tr>
+          <tr><th>Trip Price</th><td><strong>${formatFare(trip.fare)}</strong></td></tr>
           <tr><th>Trip Status</th><td style="text-transform: capitalize;">${String(trip.tripStatus).toLowerCase()}</td></tr>
         </table>
         <div class="footer">
@@ -583,8 +596,8 @@ const Trips = () => {
             <table className="w-full text-left border-collapse whitespace-nowrap">
               <thead>
                 <tr className="bg-gray-50/80 border-b border-gray-100">
-                  {['Request ID', 'Date', 'User Name', 'Driver Name', 'Transport Type', 'Trip Status', 'Payment Option', 'Action'].map((heading, i) => (
-                    <th key={heading} className={`px-4 py-2.5 text-[11px] font-bold text-gray-600 tracking-wide ${i === 7 ? 'text-right pr-5' : ''}`}>
+                  {['Request ID', 'Date', 'User Name', 'Driver Name', 'Transport Type', 'Price', 'Trip Status', 'Payment Option', 'Action'].map((heading, i) => (
+                    <th key={heading} className={`px-4 py-2.5 text-[11px] font-bold text-gray-600 tracking-wide ${i === 8 ? 'text-right pr-5' : ''}`}>
                       {heading}
                     </th>
                   ))}
@@ -593,14 +606,14 @@ const Trips = () => {
               <tbody className="divide-y divide-gray-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={8} className="py-24 text-center">
+                    <td colSpan={9} className="py-24 text-center">
                       <Loader2 className="animate-spin text-gray-300 mx-auto" size={32} />
                       <p className="mt-3 text-xs font-semibold text-gray-400 uppercase tracking-widest">Loading Requests...</p>
                     </td>
                   </tr>
                 ) : error ? (
                   <tr>
-                    <td colSpan={8} className="py-20 text-center">
+                    <td colSpan={9} className="py-20 text-center">
                        <div className="inline-flex items-center justify-center p-3 bg-red-50 text-red-500 rounded-full mb-3">
                           <XCircle size={24} />
                        </div>
@@ -617,6 +630,7 @@ const Trips = () => {
                          {row.driverName !== '--' ? row.driverName : <span className="text-gray-300 italic">Unassigned</span>}
                       </td>
                       <td className="px-4 py-2 text-[13px] font-bold text-gray-700 capitalize">{row.transportType.toLowerCase()}</td>
+                      <td className="px-4 py-2 text-[13px] font-black text-gray-900">{formatFare(row.fare)}</td>
                       <td className="px-4 py-2">
                         <span className={`inline-flex items-center px-2 py-0.5 text-[10px] font-bold rounded capitalize tracking-wide ${STATUS_STYLES[row.tripStatus] || 'bg-gray-100 text-gray-600'}`}>
                           {row.tripStatus ? row.tripStatus.toLowerCase() : 'Unknown'}
@@ -645,7 +659,7 @@ const Trips = () => {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={8} className="py-24 text-center">
+                    <td colSpan={9} className="py-24 text-center">
                       <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center text-gray-300 mx-auto mb-3">
                          <Filter size={24} />
                       </div>
