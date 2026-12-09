@@ -10,7 +10,7 @@ import api from '../../../../shared/api/axiosInstance';
 import toast from 'react-hot-toast';
 import { useSettings } from '../../../../shared/context/SettingsContext';
 let liveFaviconObjectUrl = '';
-const DEFAULT_ADMIN_THEME_COLOR = '#405189';
+const DEFAULT_ADMIN_THEME_COLOR = '#002B60';
 const DEFAULT_LANDING_THEME_COLOR = '#0AB39C';
 const DEFAULT_SIDEBAR_TEXT_COLOR = '#CBD5E1';
 const DEFAULT_DISPATCHER_SIDEBAR_COLOR = '#000000';

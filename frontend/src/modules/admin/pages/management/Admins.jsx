@@ -45,7 +45,7 @@ import { createPortal } from 'react-dom';
 import { buildMenuPermissionTree, expandMenuPermissions, menuKeysForAdmin } from '../../constants/adminAccess';
 import AdminAccountForm from './AdminAccountForm';
 
-const BAR_COLORS = ['bg-[#FFC400]', 'bg-blue-500', 'bg-emerald-500', 'bg-purple-500', 'bg-pink-500', 'bg-slate-400'];
+const BAR_COLORS = ['bg-[#FF7000]', 'bg-blue-500', 'bg-emerald-500', 'bg-purple-500', 'bg-pink-500', 'bg-slate-400'];
 
 const Admins = () => {
   const navigate = useNavigate();
@@ -395,7 +395,7 @@ const Admins = () => {
     });
 
     const colors = {
-      'Super Admin': '#FFC400',
+      'Super Admin': '#FF7000',
       'Operations': '#3B82F6',
       'Finance': '#10B981',
       'Support': '#8B5CF6',
@@ -710,8 +710,8 @@ const Admins = () => {
               <span className="text-slate-700">Access Center</span>
             </div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold text-[#0B1220] tracking-tight">Admin Control Center</h1>
-              <span className="bg-[#FFC400]/20 text-[#0B1220] text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-[#FFC400]/40">
+              <h1 className="text-2xl font-bold text-[#001B49] tracking-tight">Admin Control Center</h1>
+              <span className="bg-[#FF7000]/20 text-[#001B49] text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-[#FF7000]/40">
                 Hub
               </span>
             </div>
@@ -740,7 +740,7 @@ const Admins = () => {
                 setForm(initialFormState);
                 setIsCreateOpen(true);
               }}
-              className="admin-btn-primary h-10 gap-2 !bg-[#FFC400] !text-[#0B1220] hover:brightness-95"
+              className="admin-btn-primary h-10 gap-2 !bg-[#FF7000] !text-[#001B49] hover:brightness-95"
             >
               <Plus size={16} />
               <span>Create Admin</span>
@@ -791,8 +791,8 @@ const Admins = () => {
             <div>
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
-                  <h3 className="text-xs text-[#0B1220] uppercase tracking-wider font-bold">Historical Admin Growth</h3>
-                  <div className="h-1.5 w-1.5 rounded-full bg-[#FFC400]" />
+                  <h3 className="text-xs text-[#001B49] uppercase tracking-wider font-bold">Historical Admin Growth</h3>
+                  <div className="h-1.5 w-1.5 rounded-full bg-[#FF7000]" />
                 </div>
                 <select
                   value={growthFilter}
@@ -809,7 +809,7 @@ const Admins = () => {
             {/* Area SVG Chart */}
             {growthData.length === 0 ? (
               <div className="h-[150px] flex flex-col items-center justify-center border border-dashed border-[#E5E7EB] rounded-2xl bg-slate-50/50 p-4 my-2">
-                <p className="text-sm font-semibold text-[#0B1220] whitespace-normal text-center">No historical data available</p>
+                <p className="text-sm font-semibold text-[#001B49] whitespace-normal text-center">No historical data available</p>
                 <p className="text-[10px] text-[#64748B] mt-1 whitespace-normal text-center">Growth telemetry will automatically sync here.</p>
               </div>
             ) : (
@@ -830,9 +830,9 @@ const Admins = () => {
                     ))}
 
                     {/* Shimmer Area Fill */}
-                    <path d={areaPath} fill="rgba(255, 196, 0, 0.05)" />
+                    <path d={areaPath} fill="rgba(255, 112, 0, 0.05)" />
                     {/* Area Outline */}
-                    <path d={linePath} fill="none" stroke="#FFC400" strokeWidth="2.5" />
+                    <path d={linePath} fill="none" stroke="#FF7000" strokeWidth="2.5" />
 
                     {/* Nodes */}
                     {growthPoints.map((pt, idx) => (
@@ -841,8 +841,8 @@ const Admins = () => {
                         cx={pt.x}
                         cy={pt.y}
                         r={hoveredGrowthIndex === idx ? 6 : 4}
-                        fill={hoveredGrowthIndex === idx ? '#FFC400' : '#FFFFFF'}
-                        stroke="#FFC400"
+                        fill={hoveredGrowthIndex === idx ? '#FF7000' : '#FFFFFF'}
+                        stroke="#FF7000"
                         strokeWidth="2"
                         className="cursor-pointer transition-all"
                         onMouseEnter={() => setHoveredGrowthIndex(idx)}
@@ -881,7 +881,7 @@ const Admins = () => {
           <div className="admin-card flex flex-col justify-between hover:shadow-md transition-shadow">
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <h3 className="text-xs text-[#0B1220] uppercase tracking-wider font-bold">Role Distribution</h3>
+                <h3 className="text-xs text-[#001B49] uppercase tracking-wider font-bold">Role Distribution</h3>
                 <div className="h-1.5 w-1.5 rounded-full bg-[#3B82F6]" />
               </div>
               <p className="text-[11px] text-[#64748B] mb-4">Distribution by access class.</p>
@@ -890,7 +890,7 @@ const Admins = () => {
             {/* Donut SVG */}
             {roleDistribution.length === 0 ? (
               <div className="h-[150px] flex flex-col items-center justify-center border border-dashed border-[#E5E7EB] rounded-2xl bg-slate-50/50 p-4 my-2">
-                <p className="text-xs font-semibold text-[#0B1220] modal-title !text-sm">No historical data available</p>
+                <p className="text-xs font-semibold text-[#001B49] modal-title !text-sm">No historical data available</p>
                 <p className="text-[10px] text-[#64748B] mt-1">Role distribution metrics will automatically sync here.</p>
               </div>
             ) : (
@@ -920,7 +920,7 @@ const Admins = () => {
                     <span className="text-[8px] text-[#64748B] uppercase tracking-wider block">
                       {hoveredDonutSegment ? hoveredDonutSegment.label : 'TOTAL'}
                     </span>
-                    <span className="text-base font-bold text-[#0B1220] block leading-none mt-0.5">
+                    <span className="text-base font-bold text-[#001B49] block leading-none mt-0.5">
                       {hoveredDonutSegment ? `${hoveredDonutSegment.percentage}%` : stats.total}
                     </span>
                   </div>
@@ -934,7 +934,7 @@ const Admins = () => {
                         <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: seg.color }} />
                         <span className="truncate">{seg.label}</span>
                       </div>
-                      <span className="font-semibold text-[#0B1220]">{seg.value} ({seg.percentage}%)</span>
+                      <span className="font-semibold text-[#001B49]">{seg.value} ({seg.percentage}%)</span>
                     </div>
                   ))}
                 </div>
@@ -946,7 +946,7 @@ const Admins = () => {
           <div className="admin-card flex flex-col justify-between hover:shadow-md transition-shadow">
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <h3 className="text-xs text-[#0B1220] uppercase tracking-wider font-bold">Security Health</h3>
+                <h3 className="text-xs text-[#001B49] uppercase tracking-wider font-bold">Security Health</h3>
                 <div className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               </div>
               <p className="text-[11px] text-[#64748B] mb-3">
@@ -964,7 +964,7 @@ const Admins = () => {
                 />
               </svg>
               <div className="absolute text-center">
-                <span className="text-sm font-bold text-[#0B1220] block leading-none">{recorded.rateLabel}</span>
+                <span className="text-sm font-bold text-[#001B49] block leading-none">{recorded.rateLabel}</span>
                 <span className="text-[8px] text-slate-500 font-bold block mt-0.5">Sign-ins</span>
               </div>
             </div>
@@ -973,19 +973,19 @@ const Admins = () => {
             <div className="space-y-1.5 text-[10px] text-slate-600 pt-2.5 border-t border-[#E5E7EB] mt-2">
               <div className="flex justify-between">
                 <span className="flex items-center gap-1"><Lock size={10} className="text-[#64748B]" /> Super admins</span>
-                <span className="font-semibold text-[#0B1220]">{stats.superadmins} / {stats.total}</span>
+                <span className="font-semibold text-[#001B49]">{stats.superadmins} / {stats.total}</span>
               </div>
               <div className="flex justify-between">
                 <span className="flex items-center gap-1"><AlertTriangle size={10} className="text-[#64748B]" /> Suspended accounts</span>
-                <span className="font-semibold text-[#0B1220]">{stats.suspended}</span>
+                <span className="font-semibold text-[#001B49]">{stats.suspended}</span>
               </div>
               <div className="flex justify-between">
                 <span className="flex items-center gap-1"><ShieldCheck size={10} className="text-[#64748B]" /> Failed sign-ins (7 days)</span>
-                <span className="font-semibold text-[#0B1220]">{recorded.failed7d}</span>
+                <span className="font-semibold text-[#001B49]">{recorded.failed7d}</span>
               </div>
               <div className="flex justify-between">
                 <span className="flex items-center gap-1"><Clock size={10} className="text-[#64748B]" /> No sign-in recorded</span>
-                <span className="font-semibold text-[#0B1220]">{recorded.neverSignedIn}</span>
+                <span className="font-semibold text-[#001B49]">{recorded.neverSignedIn}</span>
               </div>
             </div>
 
@@ -1004,7 +1004,7 @@ const Admins = () => {
           <div className="admin-card flex flex-col justify-between hover:shadow-md transition-shadow">
             <div>
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs text-[#0B1220] uppercase tracking-wider font-bold">Recent Activity</h3>
+                <h3 className="text-xs text-[#001B49] uppercase tracking-wider font-bold">Recent Activity</h3>
               </div>
               <div className="space-y-3.5 max-h-[160px] overflow-y-auto pr-1">
                 {recorded.recent.length === 0 && (
@@ -1014,9 +1014,9 @@ const Admins = () => {
                 )}
                 {recorded.recent.map((row) => ({ ...describeActivity(row), time: timeAgo(row.at) })).map((act, idx) => (
                   <div key={idx} className="flex items-start gap-2.5 text-[11px] border-l border-[#E5E7EB] pl-3 relative ml-1.5">
-                    <div className="absolute -left-[3.5px] top-1 w-1.5 h-1.5 rounded-full bg-[#FFC400]" />
+                    <div className="absolute -left-[3.5px] top-1 w-1.5 h-1.5 rounded-full bg-[#FF7000]" />
                     <div className="flex-1">
-                      <p className="font-semibold text-[#0B1220]">{act.title}</p>
+                      <p className="font-semibold text-[#001B49]">{act.title}</p>
                       <p className="text-[10px] text-slate-400 mt-0.5">{act.desc} · {act.time}</p>
                     </div>
                   </div>
@@ -1028,7 +1028,7 @@ const Admins = () => {
           {/* Quick Insights */}
           <div className="admin-card flex flex-col justify-between hover:shadow-md transition-shadow">
             <div>
-              <h3 className="text-xs text-[#0B1220] uppercase tracking-wider mb-3 font-bold">Quick Insights</h3>
+              <h3 className="text-xs text-[#001B49] uppercase tracking-wider mb-3 font-bold">Quick Insights</h3>
               <div className="grid grid-cols-2 gap-2">
                 {[
                   { label: "New Admins", value: recorded.created30, desc: "Last 30 days" },
@@ -1040,7 +1040,7 @@ const Admins = () => {
                 ].map((qi, i) => (
                   <div key={i} className="bg-slate-50 border border-slate-100 rounded-lg p-2 text-center">
                     <span className="text-[8px] text-[#64748B] block truncate">{qi.label}</span>
-                    <span className="text-xs font-bold text-[#0B1220] block mt-0.5">{qi.value}</span>
+                    <span className="text-xs font-bold text-[#001B49] block mt-0.5">{qi.value}</span>
                     <span className="text-[8px] text-slate-400 block mt-0.5 truncate">{qi.desc}</span>
                   </div>
                 ))}
@@ -1051,14 +1051,14 @@ const Admins = () => {
           {/* Top Departments */}
           <div className="admin-card flex flex-col justify-between hover:shadow-md transition-shadow">
             <div>
-              <h3 className="text-xs text-[#0B1220] uppercase tracking-wider mb-3 font-bold">Admins by Role</h3>
+              <h3 className="text-xs text-[#001B49] uppercase tracking-wider mb-3 font-bold">Admins by Role</h3>
               <div className="space-y-3">
                 {roleCounts.length === 0 && <p className="text-[11px] text-slate-400">No admins yet.</p>}
                 {roleCounts.map((dept, i) => (
                   <div key={i} className="text-[10px]">
                     <div className="flex justify-between mb-1 text-slate-600">
                       <span>{dept.label}</span>
-                      <span className="font-semibold text-[#0B1220]">{dept.count}</span>
+                      <span className="font-semibold text-[#001B49]">{dept.count}</span>
                     </div>
                     <div className="w-full bg-slate-100 rounded-full h-1.5">
                       <div className={`h-1.5 rounded-full ${dept.color}`} style={{ width: `${dept.percent}%` }} />
@@ -1072,14 +1072,14 @@ const Admins = () => {
           {/* Access by Module */}
           <div className="admin-card flex flex-col justify-between hover:shadow-md transition-shadow">
             <div>
-              <h3 className="text-xs text-[#0B1220] uppercase tracking-wider mb-3 font-bold">Access by Module</h3>
+              <h3 className="text-xs text-[#001B49] uppercase tracking-wider mb-3 font-bold">Access by Module</h3>
               <div className="space-y-3">
                 {moduleAccess.length === 0 && <p className="text-[11px] text-slate-400">No sub-admins yet.</p>}
                 {moduleAccess.map((mod, i) => (
                   <div key={i} className="text-[10px]">
                     <div className="flex justify-between mb-1 text-slate-600">
                       <span>{mod.label}</span>
-                      <span className="font-semibold text-[#0B1220]">{mod.percent}%</span>
+                      <span className="font-semibold text-[#001B49]">{mod.percent}%</span>
                     </div>
                     <div className="w-full bg-slate-100 rounded-full h-1.5">
                       <div className={`h-1.5 rounded-full ${mod.color}`} style={{ width: `${mod.percent}%` }} />
@@ -1213,7 +1213,7 @@ const Admins = () => {
         >
           {loading ? (
             <div className="py-20 flex flex-col items-center justify-center gap-3">
-              <Loader2 size={32} className="animate-spin text-[#0B1220]" />
+              <Loader2 size={32} className="animate-spin text-[#001B49]" />
               <span className="text-[10px] font-semibold text-[#64748B] uppercase tracking-wider">Synchronizing Node Registry...</span>
             </div>
           ) : filteredAndSortedAdmins.length === 0 ? (
@@ -1221,7 +1221,7 @@ const Admins = () => {
               <div className="w-16 h-16 bg-[#F6F8FC] rounded-full flex items-center justify-center text-slate-300 mb-4 border border-[#E5E7EB]">
                 <FileSearch size={24} />
               </div>
-              <h3 className="text-sm text-[#0B1220] font-bold">No Nodes Located</h3>
+              <h3 className="text-sm text-[#001B49] font-bold">No Nodes Located</h3>
               <p className="text-xs text-[#64748B] mt-1 max-w-sm leading-relaxed">
                 We couldn't locate any administrators matching your search criteria. Check for typos or expand filters.
               </p>
@@ -1235,7 +1235,7 @@ const Admins = () => {
                       type="checkbox"
                       onChange={handleSelectAllRows}
                       checked={filteredAndSortedAdmins.length > 0 && selectedRowIds.length === filteredAndSortedAdmins.length}
-                      className="rounded border-[#E5E7EB] text-[#FFC400] focus:ring-[#FFC400] h-4.5 w-4.5 cursor-pointer"
+                      className="rounded border-[#E5E7EB] text-[#FF7000] focus:ring-[#FF7000] h-4.5 w-4.5 cursor-pointer"
                     />
                   </th>
                   <th>Admin</th>
@@ -1278,7 +1278,7 @@ const Admins = () => {
                             type="checkbox"
                             checked={selectedRowIds.includes(id)}
                             onChange={(e) => handleSelectRow(id, e.target.checked)}
-                            className="rounded border-[#E5E7EB] text-[#FFC400] focus:ring-[#FFC400] h-4.5 w-4.5 cursor-pointer"
+                            className="rounded border-[#E5E7EB] text-[#FF7000] focus:ring-[#FF7000] h-4.5 w-4.5 cursor-pointer"
                           />
                         </td>
 
@@ -1287,14 +1287,14 @@ const Admins = () => {
                           <div className="flex items-center gap-3">
                             <div
                               onClick={toggleExpand}
-                              className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs border cursor-pointer select-none ${isSuper ? 'bg-[#FFC400]/10 border-[#FFC400]/40 text-[#0B1220]' : 'bg-slate-50 border-slate-200 text-[#0B1220]'}`}
+                              className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs border cursor-pointer select-none ${isSuper ? 'bg-[#FF7000]/10 border-[#FF7000]/40 text-[#001B49]' : 'bg-slate-50 border-slate-200 text-[#001B49]'}`}
                             >
                               {admin.name?.[0]?.toUpperCase() || <Shield size={14} />}
                             </div>
                             <div>
                               <span
                                 onClick={toggleExpand}
-                                className="text-xs font-semibold text-[#0B1220] hover:underline cursor-pointer block"
+                                className="text-xs font-semibold text-[#001B49] hover:underline cursor-pointer block"
                               >
                                 {admin.name}
                               </span>
@@ -1305,18 +1305,18 @@ const Admins = () => {
 
                         {/* Employee ID */}
                         <td>
-                          <span className="text-xs font-medium text-[#0B1220]">{admin.employeeId || 'EMP-00' + Math.floor(Math.random() * 9 + 1)}</span>
+                          <span className="text-xs font-medium text-[#001B49]">{admin.employeeId || 'EMP-00' + Math.floor(Math.random() * 9 + 1)}</span>
                         </td>
 
                         {/* Role */}
                         <td>
                           <div className="flex items-center gap-1">
                             {isSuper ? (
-                              <Crown size={11} className="text-[#FFC400]" />
+                              <Crown size={11} className="text-[#FF7000]" />
                             ) : (
                               <Shield size={11} className="text-slate-400" />
                             )}
-                            <span className={`text-[10px] font-bold uppercase tracking-wider ${isSuper ? 'text-[#FFC400]' : 'text-slate-600'}`}>
+                            <span className={`text-[10px] font-bold uppercase tracking-wider ${isSuper ? 'text-[#FF7000]' : 'text-slate-600'}`}>
                               {isSuper ? 'Super Admin' : (admin.role || 'Personnel')}
                             </span>
                           </div>
@@ -1324,7 +1324,7 @@ const Admins = () => {
 
                         {/* Department */}
                         <td>
-                          <span className="text-xs text-[#0B1220] font-medium">{admin.department || 'Operations'}</span>
+                          <span className="text-xs text-[#001B49] font-medium">{admin.department || 'Operations'}</span>
                         </td>
 
                         {/* Permissions */}
@@ -1363,14 +1363,14 @@ const Admins = () => {
                           <div className="flex items-center justify-end gap-1">
                             <button
                               onClick={toggleExpand}
-                              className="p-1.5 text-slate-400 hover:text-[#0B1220] rounded-md hover:bg-slate-100/60 view-btn-trigger"
+                              className="p-1.5 text-slate-400 hover:text-[#001B49] rounded-md hover:bg-slate-100/60 view-btn-trigger"
                               title="View"
                             >
                               <Eye size={14} />
                             </button>
                             <button
                               onClick={() => handleEditClick(admin)}
-                              className="p-1.5 text-slate-400 hover:text-[#0B1220] rounded-md hover:bg-slate-100/60"
+                              className="p-1.5 text-slate-400 hover:text-[#001B49] rounded-md hover:bg-slate-100/60"
                               title="Edit"
                             >
                               <Edit2 size={14} />
@@ -1400,11 +1400,11 @@ const Admins = () => {
                               animate={{ opacity: 1, height: 'auto' }}
                               exit={{ opacity: 0, height: 0 }}
                               transition={{ duration: 0.2 }}
-                              className="bg-white border-l-4 border-l-[#FFC400] border border-[#E5E7EB] rounded-r-xl p-6 shadow-sm space-y-6 font-sans text-xs text-[#0B1220] overflow-hidden"
+                              className="bg-white border-l-4 border-l-[#FF7000] border border-[#E5E7EB] rounded-r-xl p-6 shadow-sm space-y-6 font-sans text-xs text-[#001B49] overflow-hidden"
                             >
                               <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-3">
                                 <div className="flex items-center gap-3">
-                                  <div className="w-10 h-10 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center font-bold text-sm text-[#0B1220]">
+                                  <div className="w-10 h-10 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center font-bold text-sm text-[#001B49]">
                                     {selectedAdmin.name?.[0]?.toUpperCase()}
                                   </div>
                                   <div>
@@ -1491,7 +1491,7 @@ const Admins = () => {
                                     setIsDrawerOpen(false);
                                     handleEditClick(selectedAdmin);
                                   }}
-                                  className="admin-btn-primary h-9 px-4 gap-1.5 !bg-[#FFC400] !text-[#0B1220] text-xs font-bold shrink-0 self-end"
+                                  className="admin-btn-primary h-9 px-4 gap-1.5 !bg-[#FF7000] !text-[#001B49] text-xs font-bold shrink-0 self-end"
                                 >
                                   <span>Modify Privileges</span>
                                 </button>
@@ -1509,10 +1509,10 @@ const Admins = () => {
                               animate={{ opacity: 1, height: 'auto' }}
                               exit={{ opacity: 0, height: 0 }}
                               transition={{ duration: 0.2 }}
-                              className="bg-white border-l-4 border-l-[#FFC400] border border-[#E5E7EB] rounded-r-xl shadow-sm space-y-4 font-sans text-xs text-[#0B1220] overflow-hidden"
+                              className="bg-white border-l-4 border-l-[#FF7000] border border-[#E5E7EB] rounded-r-xl shadow-sm space-y-4 font-sans text-xs text-[#001B49] overflow-hidden"
                             >
                               <div className="p-5 border-b border-[#E5E7EB] flex items-center justify-between bg-slate-50">
-                                <h3 className="text-xs font-bold text-[#0B1220] uppercase tracking-wider">Modify Administrative Privileges</h3>
+                                <h3 className="text-xs font-bold text-[#001B49] uppercase tracking-wider">Modify Administrative Privileges</h3>
                                 <button type="button" onClick={() => setIsEditOpen(false)} className="text-slate-400 hover:text-slate-600">
                                   <X size={18} />
                                 </button>
@@ -1549,7 +1549,7 @@ const Admins = () => {
           transition={{ duration: 0.3, delay: 0.42 }}
           className="admin-card"
         >
-          <h3 className="text-xs text-[#0B1220] uppercase tracking-wider mb-3 font-bold">System Permission Directory</h3>
+          <h3 className="text-xs text-[#001B49] uppercase tracking-wider mb-3 font-bold">System Permission Directory</h3>
           <div className="flex flex-wrap gap-1.5">
             {['Dashboard', 'Users', 'Drivers', 'Bookings', 'Finance', 'Taxi', 'Rental', 'Bus', 'Delivery', 'Support', 'Pricing', 'Promotion', 'Reports', 'Settings', 'Analytics'].map((mod, i) => (
               <span key={i} className="admin-badge admin-badge-info text-[9px] py-0.5 px-2 bg-slate-50 border border-slate-200 text-slate-600 rounded">
@@ -1587,7 +1587,7 @@ const Admins = () => {
                 className="fixed inset-0 m-auto w-[calc(100%-32px)] max-w-2xl h-fit max-h-[90vh] bg-white rounded-xl shadow-2xl z-[61] flex flex-col overflow-hidden"
               >
                 <div className="p-5 border-b border-[#E5E7EB] flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-[#0B1220]">Create admin</h3>
+                  <h3 className="text-sm font-bold text-[#001B49]">Create admin</h3>
                   <button onClick={() => setIsCreateOpen(false)} className="text-slate-400 hover:text-slate-600" aria-label="Close">
                     <X size={18} />
                   </button>
@@ -1641,11 +1641,11 @@ const Admins = () => {
 
               <div className="p-5 space-y-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center font-bold text-sm text-[#0B1220]">
+                  <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center font-bold text-sm text-[#001B49]">
                     {deletingAdmin.name?.[0]?.toUpperCase()}
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-[#0B1220]">{deletingAdmin.name}</h4>
+                    <h4 className="text-xs font-bold text-[#001B49]">{deletingAdmin.name}</h4>
                     <p className="text-[10px] text-[#64748B] mt-0.5">{deletingAdmin.role || 'Personnel'}</p>
                   </div>
                 </div>
@@ -1656,7 +1656,7 @@ const Admins = () => {
 
                 <div>
                   <label className="block text-[10px] font-semibold text-[#64748B] uppercase mb-1">
-                    Type <span className="text-[#0B1220] font-black">DELETE</span> to confirm
+                    Type <span className="text-[#001B49] font-black">DELETE</span> to confirm
                   </label>
                   <input
                     value={deleteConfirmText}

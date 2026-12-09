@@ -72,7 +72,7 @@ const Navbar = ({ activeTab, setActiveTab, openBookingModal }) => {
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label="Toggle navigation"
           >
-            {mobileMenuOpen ? <X size={26} color="#0B1F3A" /> : <Menu size={26} color="#0B1F3A" />}
+            {mobileMenuOpen ? <X size={26} color="#001B49" /> : <Menu size={26} color="#001B49" />}
           </button>
         </div>
       </div>
@@ -115,7 +115,7 @@ const Navbar = ({ activeTab, setActiveTab, openBookingModal }) => {
             position: sticky;
             top: 0;
             z-index: 1000;
-            box-shadow: 0 6px 24px rgba(11, 31, 58, 0.06);
+            box-shadow: 0 6px 24px rgba(0, 27, 73, 0.06);
           }
 
           .navbar-container {
@@ -153,7 +153,7 @@ const Navbar = ({ activeTab, setActiveTab, openBookingModal }) => {
           .logo-zi {
             font-size: 30px;
             font-weight: 800;
-            color: #0B1F3A;
+            color: #001B49;
             font-style: italic;
             letter-spacing: -0.5px;
           }
@@ -161,7 +161,7 @@ const Navbar = ({ activeTab, setActiveTab, openBookingModal }) => {
           .logo-cab {
             font-size: 30px;
             font-weight: 800;
-            color: #F7941D;
+            color: #FF7000;
             font-style: italic;
             letter-spacing: -0.5px;
           }
@@ -194,11 +194,11 @@ const Navbar = ({ activeTab, setActiveTab, openBookingModal }) => {
           }
 
           .nav-link-btn:hover {
-            color: #F7941D;
+            color: #FF7000;
           }
 
           .nav-link-btn.active {
-            color: #0B1F3A;
+            color: #001B49;
             font-weight: 600;
           }
 
@@ -209,7 +209,7 @@ const Navbar = ({ activeTab, setActiveTab, openBookingModal }) => {
             transform: translateX(-50%);
             width: 18px;
             height: 3px;
-            background-color: #F7941D;
+            background-color: #FF7000;
             border-radius: 2px;
           }
 
@@ -251,7 +251,7 @@ const Navbar = ({ activeTab, setActiveTab, openBookingModal }) => {
             justify-content: space-between;
             background: #FAF7F3;
             border: 1px solid #EEE3D6;
-            color: #0B1F3A;
+            color: #001B49;
             padding: 12px 16px;
             border-radius: 8px;
             font-size: 15px;
@@ -261,9 +261,9 @@ const Navbar = ({ activeTab, setActiveTab, openBookingModal }) => {
           }
 
           .mobile-nav-item.active {
-            background: rgba(247, 148, 29, 0.15);
+            background: rgba(255, 112, 0, 0.15);
             border-color: #B85A06;
-            color: #F7941D;
+            color: #FF7000;
           }
 
           .mobile-drawer-cta {

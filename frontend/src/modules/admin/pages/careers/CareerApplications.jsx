@@ -169,7 +169,7 @@ const CareerApplications = () => {
                               ? 'bg-rose-50 text-rose-600'
                               : row.status === 'reviewed'
                               ? 'bg-blue-50 text-blue-600'
-                              : 'bg-amber-50 text-[#FFB300]'
+                              : 'bg-amber-50 text-[#E86400]'
                           }`}
                         >
                           {row.status}
@@ -223,7 +223,7 @@ const CareerApplications = () => {
                         ? 'bg-rose-50 text-rose-600'
                         : selectedApp.status === 'reviewed'
                         ? 'bg-blue-50 text-blue-600'
-                        : 'bg-amber-50 text-[#FFB300]'
+                        : 'bg-amber-50 text-[#E86400]'
                     }`}
                   >
                     {selectedApp.status}
@@ -278,7 +278,7 @@ const CareerApplications = () => {
                         href={selectedApp.resumeUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 bg-[#FFB300]/10 hover:bg-[#FFB300]/20 text-slate-800 px-3 py-1.5 rounded-xl font-bold transition-colors"
+                        className="inline-flex items-center gap-1.5 bg-[#E86400]/10 hover:bg-[#E86400]/20 text-slate-800 px-3 py-1.5 rounded-xl font-bold transition-colors"
                       >
                         <ExternalLink size={12} />
                         <span>View Portfolio / Resume</span>

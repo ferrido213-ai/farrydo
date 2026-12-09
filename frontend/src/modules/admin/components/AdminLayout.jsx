@@ -293,11 +293,11 @@ const SidebarItem = ({ icon, label, path, isCollapsed, sidebarTextColor, unreadC
     to={path}
     end
     className={({ isActive }) =>
-      `group relative flex items-center gap-3.5 px-4 py-2 rounded-xl transition-all duration-200 ${isActive ? 'text-[#05070D] bg-[#FFC400]' : 'hover:bg-amber-100/50 hover:text-slate-900'
+      `group relative flex items-center gap-3.5 px-4 py-2 rounded-xl transition-all duration-200 ${isActive ? 'text-[#001B49] bg-[#FF7000]' : 'hover:bg-white/10 hover:text-slate-900'
       }`
     }
     style={({ isActive }) => ({
-      color: isActive ? '#05070D' : sidebarTextColor,
+      color: isActive ? '#001B49' : sidebarTextColor,
     })}
   >
     {({ isActive }) => (
@@ -419,11 +419,11 @@ const SidebarGroup = ({
                     to={item.path}
                     end
                     className={({ isActive: childActive }) =>
-                      `group flex items-center gap-3 px-3 py-1.5 rounded-lg text-[12.5px] transition-all duration-200 ${childActive ? 'text-[#05070D] bg-[#FFC400]' : 'hover:text-slate-900 hover:bg-amber-100/50'
+                      `group flex items-center gap-3 px-3 py-1.5 rounded-lg text-[12.5px] transition-all duration-200 ${childActive ? 'text-[#001B49] bg-[#FF7000]' : 'hover:text-slate-900 hover:bg-white/10'
                       }`
                     }
                     style={({ isActive: childActive }) => ({
-                      color: childActive ? '#05070D' : sidebarTextColor,
+                      color: childActive ? '#001B49' : sidebarTextColor,
                     })}
                   >
                     {({ isActive: childActive }) => (
@@ -517,17 +517,17 @@ const NestedGroup = ({
                   to={item.path}
                   end
                   className={({ isActive: childActive }) =>
-                    `group flex items-center gap-3 px-3 py-1.5 rounded-lg text-[12px] transition-all duration-200 ${childActive ? 'text-[#05070D]' : 'hover:text-slate-900 hover:bg-amber-100/50'
+                    `group flex items-center gap-3 px-3 py-1.5 rounded-lg text-[12px] transition-all duration-200 ${childActive ? 'text-[#001B49]' : 'hover:text-slate-900 hover:bg-white/10'
                     }`
                   }
                   style={({ isActive: childActive }) => ({
-                    color: childActive ? '#05070D' : sidebarTextColor,
-                    backgroundColor: childActive ? '#FFC400' : 'transparent',
+                    color: childActive ? '#001B49' : sidebarTextColor,
+                    backgroundColor: childActive ? '#FF7000' : 'transparent',
                   })}
                 >
                   {({ isActive: childActive }) => (
                     <>
-                      <div className={`h-0.5 w-0.5 shrink-0 rounded-full transition-all duration-300 ${childActive ? 'bg-[#05070D] scale-150' : 'bg-slate-700'}`} />
+                      <div className={`h-0.5 w-0.5 shrink-0 rounded-full transition-all duration-300 ${childActive ? 'bg-[#001B49] scale-150' : 'bg-slate-700'}`} />
                       <span className={`min-w-0 flex-1 transition-all duration-200 ${childActive ? 'font-bold' : 'font-medium opacity-70 group-hover:opacity-100'}`}>{item.label}</span>
                       <SidebarBadge count={getSidebarItemCount(item, unreadCountsByPath)} isActive={childActive} />
                     </>
@@ -621,7 +621,7 @@ const AdminLayout = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { settings } = useSettings();
-  const adminThemeColor = normalizeHexColor(settings.customization?.admin_theme_color, '#405189');
+  const adminThemeColor = normalizeHexColor(settings.customization?.admin_theme_color, '#002B60');
   const sidebarTextColor = normalizeHexColor(settings.customization?.sidebar_text_color, '#475569');
   const [isSidebarOpen] = useState(true);
   const [isCollapsed, setCollapsed] = useState(false);
@@ -1767,10 +1767,10 @@ const AdminLayout = () => {
           } ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
         <div className="flex h-full flex-col">
-          <div className="group/sidebar-head relative mb-2 flex h-14 items-center border-b border-amber-200/50 px-5">
+          <div className="group/sidebar-head relative mb-2 flex h-14 items-center border-b border-white/10 px-5">
             <div className="flex items-center gap-3">
               <div className="relative">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-200 bg-amber-100 p-1.5 transition-all duration-300 group-hover/sidebar-head:scale-105 shadow-sm">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-white p-1.5 transition-all duration-300 group-hover/sidebar-head:scale-105 shadow-sm">
                   {settings.general?.logo || settings.customization?.logo ? (
                     <img src={settings.general?.logo || settings.customization?.logo} alt={appName} className="h-full w-full object-contain" />
                   ) : (
@@ -1785,11 +1785,11 @@ const AdminLayout = () => {
                   animate={{ opacity: 1, x: 0 }}
                   className="flex flex-col"
                 >
-                  <h3 className="text-sm font-bold leading-tight text-slate-900 tracking-tight">
+                  <h3 className="text-sm font-bold leading-tight text-white tracking-tight">
                     {mode === OWNER_MODE ? 'Owner Panel' : appName || 'APPZETO'}
                   </h3>
                   <div className="mt-0.5 flex items-center gap-1.5">
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-[#FF8900]">
                       {mode === OWNER_MODE ? 'Fleet Console' : 'System Hub'}
                     </span>
                   </div>

@@ -407,7 +407,7 @@ const DriverSubscriptionAnalytics = () => {
             ))}
             <Card
               title="Total"
-              color="#4f46e5"
+              color="#002B60"
               icon={IndianRupee}
               count={totals.subscribers || 0}
               sub={`${totals.drivers || 0} drivers · ${totals.paid || 0} paid · ${totals.free || 0} free`}

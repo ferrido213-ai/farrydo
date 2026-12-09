@@ -290,7 +290,7 @@ const Airport = ({ mode: initialMode = "list" }) => {
                 <button 
                   type="button"
                   onClick={() => navigate("create")}
-                  className="flex items-center gap-2 px-4 py-2 bg-[#FFC400] text-[#0B1220] rounded-lg text-sm font-medium hover:brightness-95 transition-colors shadow-sm"
+                  className="flex items-center gap-2 px-4 py-2 bg-[#FF7000] text-[#001B49] rounded-lg text-sm font-medium hover:brightness-95 transition-colors shadow-sm"
                 >
                   <Plus size={16} /> Add Airport
                 </button>
@@ -452,7 +452,7 @@ const Airport = ({ mode: initialMode = "list" }) => {
                           </td>
                           <td className="px-6 py-4 text-right">
                             <div className="flex justify-end gap-2 text-gray-400 relative z-50">
-                              <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); navigate(`edit/${airport._id || airport.id}`); }} className="p-1.5 hover:text-[#0B1220] hover:bg-[#FFC400] rounded-lg transition-colors"><Edit2 size={14} /></button>
+                              <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); navigate(`edit/${airport._id || airport.id}`); }} className="p-1.5 hover:text-[#001B49] hover:bg-[#FF7000] rounded-lg transition-colors"><Edit2 size={14} /></button>
                               <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleDelete(airport._id || airport.id); }} className="p-1.5 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"><Trash2 size={14} /></button>
                             </div>
                           </td>
@@ -467,7 +467,7 @@ const Airport = ({ mode: initialMode = "list" }) => {
                           <button 
                             type="button"
                             onClick={() => navigate("create")}
-                            className="inline-flex items-center gap-2 px-4 py-2 bg-[#FFC400] text-[#0B1220] rounded-lg text-sm font-medium hover:brightness-95 transition-colors shadow-sm"
+                            className="inline-flex items-center gap-2 px-4 py-2 bg-[#FF7000] text-[#001B49] rounded-lg text-sm font-medium hover:brightness-95 transition-colors shadow-sm"
                           >
                             <Plus size={16} /> Add Airport
                           </button>
@@ -614,7 +614,7 @@ const Airport = ({ mode: initialMode = "list" }) => {
                    <button 
                      type="button"
                      onClick={handleSave} disabled={saving}
-                     className="w-full py-3 bg-[#FFC400] text-[#0B1220] rounded-lg text-sm font-medium hover:brightness-95 transition-colors shadow-sm disabled:opacity-50 flex items-center justify-center gap-2"
+                     className="w-full py-3 bg-[#FF7000] text-[#001B49] rounded-lg text-sm font-medium hover:brightness-95 transition-colors shadow-sm disabled:opacity-50 flex items-center justify-center gap-2"
                    >
                      {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
                      {id ? 'Update Airport' : 'Save Airport'}
@@ -677,7 +677,7 @@ const Airport = ({ mode: initialMode = "list" }) => {
                             fullscreenControl: true
                          }}
                        >
-                         {boundaryCoords.length > 0 && <Polygon paths={boundaryCoords} options={{ fillColor: '#4f46e5', strokeColor: '#4f46e5', fillOpacity: 0.1, strokeWeight: 2 }} />}
+                         {boundaryCoords.length > 0 && <Polygon paths={boundaryCoords} options={{ fillColor: '#002B60', strokeColor: '#002B60', fillOpacity: 0.1, strokeWeight: 2 }} />}
                          
                          <MarkerF 
                             position={{ lat: Number(formData.latitude || mapCenter.lat), lng: Number(formData.longitude || mapCenter.lng) }} 
@@ -685,7 +685,7 @@ const Airport = ({ mode: initialMode = "list" }) => {
                             icon={window.google ? {
                               path: window.google.maps.SymbolPath.CIRCLE,
                               scale: 6,
-                              fillColor: "#4f46e5",
+                              fillColor: "#002B60",
                               fillOpacity: 1,
                               strokeColor: "white",
                               strokeWeight: 2
@@ -700,7 +700,7 @@ const Airport = ({ mode: initialMode = "list" }) => {
                                 position: window.google ? window.google.maps.ControlPosition.RIGHT_TOP : 6,
                                 drawingModes: ['polygon']
                               },
-                              polygonOptions: { fillColor: '#4f46e5', strokeColor: '#4f46e5', fillOpacity: 0.1, strokeWeight: 2 }
+                              polygonOptions: { fillColor: '#002B60', strokeColor: '#002B60', fillOpacity: 0.1, strokeWeight: 2 }
                             }}
                          />
                        </GoogleMap>

@@ -525,7 +525,7 @@ const fallbackVehicles = [
                 <h3 className="driver-name">{d.name}</h3>
 
                 <div className="driver-rating">
-                  <Star size={14} color="#F7941D" fill="#F7941D" />
+                  <Star size={14} color="#FF7000" fill="#FF7000" />
                   <strong>{d.rating}</strong>
                   <span>· {d.trips}</span>
                 </div>
@@ -621,7 +621,7 @@ const fallbackVehicles = [
                       style={{ width: 64, height: 64, objectFit: 'contain' }}
                     />
                   ) : (
-                    <QrCode size={40} color="#0B1F3A" />
+                    <QrCode size={40} color="#001B49" />
                   )}
                 </div>
                 <div className="store-btns-column">
@@ -660,9 +660,9 @@ const fallbackVehicles = [
 
       <style>{`
         .zicab-landing .home-page {
-          --fr-navy: #0B1F3A;
+          --fr-navy: #001B49;
           --fr-navy-2: #12305A;
-          --fr-orange: #F7941D;
+          --fr-orange: #FF7000;
           --fr-orange-2: #EE6F12;
           --fr-cream: #FFF8F0;
           --fr-line: #EEE3D6;
@@ -673,15 +673,15 @@ const fallbackVehicles = [
           .btn-navy {
             background: var(--fr-navy);
             color: #FFFFFF;
-            box-shadow: 0 10px 24px rgba(11, 31, 58, 0.22);
+            box-shadow: 0 10px 24px rgba(0, 27, 73, 0.22);
           }
           .btn-navy:hover { background: var(--fr-navy-2); transform: translateY(-2px); }
 
           .btn-navy-outline {
             background: #FFFFFF;
             color: var(--fr-navy);
-            border: 1.5px solid rgba(11, 31, 58, 0.14);
-            box-shadow: 0 4px 14px rgba(11, 31, 58, 0.06);
+            border: 1.5px solid rgba(0, 27, 73, 0.14);
+            box-shadow: 0 4px 14px rgba(0, 27, 73, 0.06);
           }
           .btn-navy-outline:hover { border-color: var(--fr-orange); color: var(--fr-orange-2); transform: translateY(-2px); }
 
@@ -699,8 +699,8 @@ const fallbackVehicles = [
             overflow: hidden;
             padding: clamp(40px, 6vw, 84px) 0 56px;
             background:
-              radial-gradient(60% 70% at 85% 30%, rgba(247, 148, 29, 0.16), transparent 70%),
-              radial-gradient(50% 60% at 0% 100%, rgba(11, 31, 58, 0.06), transparent 70%),
+              radial-gradient(60% 70% at 85% 30%, rgba(255, 112, 0, 0.16), transparent 70%),
+              radial-gradient(50% 60% at 0% 100%, rgba(0, 27, 73, 0.06), transparent 70%),
               var(--fr-cream);
           }
 
@@ -711,7 +711,7 @@ const fallbackVehicles = [
             width: min(720px, 80vw);
             aspect-ratio: 1;
             border-radius: 50%;
-            border: 1px dashed rgba(247, 148, 29, 0.35);
+            border: 1px dashed rgba(255, 112, 0, 0.35);
             pointer-events: none;
           }
 
@@ -730,7 +730,7 @@ const fallbackVehicles = [
             border-radius: 999px;
             background: #FFFFFF;
             border: 1px solid var(--fr-line);
-            box-shadow: 0 4px 14px rgba(11, 31, 58, 0.05);
+            box-shadow: 0 4px 14px rgba(0, 27, 73, 0.05);
             font-size: 13px;
             font-weight: 600;
             color: var(--fr-navy);
@@ -739,7 +739,7 @@ const fallbackVehicles = [
           .kicker-dot {
             width: 8px; height: 8px; border-radius: 50%;
             background: var(--fr-orange);
-            box-shadow: 0 0 0 4px rgba(247, 148, 29, 0.2);
+            box-shadow: 0 0 0 4px rgba(255, 112, 0, 0.2);
           }
 
           .hero-title {
@@ -778,7 +778,7 @@ const fallbackVehicles = [
           .badge-ico {
             display: grid; place-items: center;
             width: 26px; height: 26px; border-radius: 8px;
-            background: rgba(247, 148, 29, 0.14);
+            background: rgba(255, 112, 0, 0.14);
             color: var(--fr-orange-2);
           }
 
@@ -799,7 +799,7 @@ const fallbackVehicles = [
             border-radius: 50% 50% 50% 0;
             background: linear-gradient(135deg, var(--fr-navy-2), var(--fr-navy));
             padding: 14px;
-            box-shadow: 0 30px 60px rgba(11, 31, 58, 0.28);
+            box-shadow: 0 30px 60px rgba(0, 27, 73, 0.28);
           }
           .hero-pin::after {
             content: '';
@@ -816,7 +816,7 @@ const fallbackVehicles = [
             height: 100%;
             border-radius: inherit;
             overflow: hidden;
-            background: #07152B url('/carbackground.png') no-repeat;
+            background: #00133A url('/carbackground.png') no-repeat;
             background-size: 175%;
             background-position: 78% 60%;
           }
@@ -828,7 +828,7 @@ const fallbackVehicles = [
             height: 18px;
             transform: translateX(-50%);
             border-radius: 50%;
-            background: radial-gradient(closest-side, rgba(11, 31, 58, 0.28), transparent);
+            background: radial-gradient(closest-side, rgba(0, 27, 73, 0.28), transparent);
           }
           .speed-lines {
             position: absolute;
@@ -843,7 +843,7 @@ const fallbackVehicles = [
             display: block;
             height: 7px;
             border-radius: 99px;
-            background: linear-gradient(90deg, rgba(247, 148, 29, 0.15), var(--fr-orange));
+            background: linear-gradient(90deg, rgba(255, 112, 0, 0.15), var(--fr-orange));
             animation: fr-speed 2.4s var(--ease-out) infinite;
           }
           .speed-lines span:nth-child(1) { width: 110px; }
@@ -857,7 +857,7 @@ const fallbackVehicles = [
             background: rgba(255, 255, 255, 0.96);
             border: 1px solid var(--fr-line);
             border-radius: 16px;
-            box-shadow: 0 16px 34px rgba(11, 31, 58, 0.14);
+            box-shadow: 0 16px 34px rgba(0, 27, 73, 0.14);
             z-index: 3;
             animation: fr-float 5s ease-in-out infinite;
           }
@@ -880,7 +880,7 @@ const fallbackVehicles = [
             border-radius: 24px;
             padding: 10px 10px 12px;
             border: 1px solid var(--fr-line);
-            box-shadow: 0 30px 70px rgba(11, 31, 58, 0.12), 0 4px 12px rgba(11, 31, 58, 0.05);
+            box-shadow: 0 30px 70px rgba(0, 27, 73, 0.12), 0 4px 12px rgba(0, 27, 73, 0.05);
           }
           .booking-tabs { display: flex; gap: 6px; padding: 4px 6px 10px; }
           .b-tab {
@@ -928,7 +928,7 @@ const fallbackVehicles = [
           .field-input-wrap input::placeholder { color: #A3AEC0; font-weight: 500; }
           .field-lead { color: var(--fr-orange-2); flex-shrink: 0; }
           .field-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-          .field-dot.pickup { background: var(--fr-orange); box-shadow: 0 0 0 3px rgba(247, 148, 29, 0.22); }
+          .field-dot.pickup { background: var(--fr-orange); box-shadow: 0 0 0 3px rgba(255, 112, 0, 0.22); }
           .field-dot.drop { background: var(--fr-navy); border-radius: 3px; }
           .booking-submit-btn { border-radius: 16px; padding: 0 26px; min-height: 58px; }
 
@@ -948,7 +948,7 @@ const fallbackVehicles = [
             top: 34px;
             left: 16%;
             right: 16%;
-            border-top: 2px dashed rgba(247, 148, 29, 0.45);
+            border-top: 2px dashed rgba(255, 112, 0, 0.45);
           }
           .step-card { position: relative; text-align: center; padding: 0 12px; }
           .step-pin {
@@ -960,10 +960,10 @@ const fallbackVehicles = [
             transform: rotate(-45deg);
             background: var(--fr-navy);
             color: #FFFFFF;
-            box-shadow: 0 14px 28px rgba(11, 31, 58, 0.22);
+            box-shadow: 0 14px 28px rgba(0, 27, 73, 0.22);
           }
           .step-pin > svg { transform: rotate(45deg); }
-          .step-card:nth-child(2) .step-pin { background: var(--fr-orange); box-shadow: 0 14px 28px rgba(247, 148, 29, 0.32); }
+          .step-card:nth-child(2) .step-pin { background: var(--fr-orange); box-shadow: 0 14px 28px rgba(255, 112, 0, 0.32); }
           .step-num {
             position: absolute;
             top: -6px; right: -6px;
@@ -972,7 +972,7 @@ const fallbackVehicles = [
             display: grid; place-items: center;
             background: #FFFFFF; color: var(--fr-navy);
             font-size: 12px; font-weight: 800;
-            box-shadow: 0 4px 10px rgba(11, 31, 58, 0.15);
+            box-shadow: 0 4px 10px rgba(0, 27, 73, 0.15);
           }
           .step-card h3 { font-size: 19px; font-weight: 700; color: var(--fr-navy); margin-bottom: 8px; }
           .step-card p { font-size: 14.5px; color: #64748B; line-height: 1.6; max-width: 300px; margin: 0 auto; }
@@ -997,15 +997,15 @@ const fallbackVehicles = [
           }
           .service-card:hover {
             transform: translateY(-3px);
-            border-color: rgba(247, 148, 29, 0.55);
-            box-shadow: 0 16px 34px rgba(11, 31, 58, 0.08);
+            border-color: rgba(255, 112, 0, 0.55);
+            box-shadow: 0 16px 34px rgba(0, 27, 73, 0.08);
           }
           .service-icon-wrapper {
             flex-shrink: 0;
             width: 50px; height: 50px;
             display: grid; place-items: center;
             border-radius: 14px;
-            background: linear-gradient(135deg, rgba(247, 148, 29, 0.18), rgba(247, 148, 29, 0.06));
+            background: linear-gradient(135deg, rgba(255, 112, 0, 0.18), rgba(255, 112, 0, 0.06));
             color: var(--fr-orange-2);
           }
           .service-icon-img { width: 34px; height: 34px; object-fit: contain; }
@@ -1020,7 +1020,7 @@ const fallbackVehicles = [
             position: relative;
             padding: clamp(56px, 7vw, 100px) 0;
             background:
-              radial-gradient(50% 80% at 100% 0%, rgba(247, 148, 29, 0.18), transparent 60%),
+              radial-gradient(50% 80% at 100% 0%, rgba(255, 112, 0, 0.18), transparent 60%),
               linear-gradient(160deg, #0E2748 0%, var(--fr-navy) 60%, #081830 100%);
             color: #FFFFFF;
           }
@@ -1039,13 +1039,13 @@ const fallbackVehicles = [
             border: 1px solid rgba(255, 255, 255, 0.09);
             transition: var(--transition);
           }
-          .why-us-card:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(247, 148, 29, 0.5); }
+          .why-us-card:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 112, 0, 0.5); }
           .why-icon-box {
             width: 44px; height: 44px; border-radius: 13px;
             display: grid; place-items: center;
             background: var(--fr-orange); color: #FFFFFF;
             margin-bottom: 16px;
-            box-shadow: 0 10px 22px rgba(247, 148, 29, 0.3);
+            box-shadow: 0 10px 22px rgba(255, 112, 0, 0.3);
           }
           .why-title { font-size: 16.5px; font-weight: 700; color: #FFFFFF; margin-bottom: 6px; }
           .why-desc { font-size: 14px; color: #A9B6C9; line-height: 1.6; }
@@ -1078,13 +1078,13 @@ const fallbackVehicles = [
             overflow: hidden;
             transition: box-shadow 0.25s ease, border-color 0.25s ease;
           }
-          .vehicle-card:hover { border-color: rgba(247, 148, 29, 0.5); box-shadow: 0 18px 40px rgba(11, 31, 58, 0.1); }
+          .vehicle-card:hover { border-color: rgba(255, 112, 0, 0.5); box-shadow: 0 18px 40px rgba(0, 27, 73, 0.1); }
           .vehicle-img-container { position: relative; height: 160px; overflow: hidden; background: #F3EEE7; }
           .vehicle-img { width: 100%; height: 100%; object-fit: cover; }
           .vehicle-type-badge {
             position: absolute; left: 12px; top: 12px;
             padding: 5px 11px; border-radius: 999px;
-            background: rgba(11, 31, 58, 0.85); color: #FFFFFF;
+            background: rgba(0, 27, 73, 0.85); color: #FFFFFF;
             font-size: 11.5px; font-weight: 600;
             backdrop-filter: blur(6px);
           }
@@ -1102,7 +1102,7 @@ const fallbackVehicles = [
             display: inline-flex; align-items: center; gap: 6px;
             border: none; cursor: pointer;
             padding: 9px 16px; border-radius: 999px;
-            background: rgba(247, 148, 29, 0.14);
+            background: rgba(255, 112, 0, 0.14);
             color: var(--fr-orange-2);
             font-weight: 700; font-size: 13.5px;
             transition: var(--transition);
@@ -1159,7 +1159,7 @@ const fallbackVehicles = [
             background: #EEF2F7; color: var(--fr-navy);
             font-size: 11.5px; font-weight: 700;
           }
-          .driver-badge.top { background: rgba(247, 148, 29, 0.16); color: #B85A06; }
+          .driver-badge.top { background: rgba(255, 112, 0, 0.16); color: #B85A06; }
           .driver-name { font-size: 17px; font-weight: 700; color: var(--fr-navy); margin-bottom: 4px; }
           .driver-rating { display: flex; align-items: center; gap: 5px; font-size: 13.5px; color: #64748B; margin-bottom: 14px; }
           .driver-rating strong { color: var(--fr-navy); }
@@ -1251,11 +1251,11 @@ const fallbackVehicles = [
             padding: clamp(30px, 4vw, 56px);
             border-radius: 30px;
             background:
-              radial-gradient(60% 90% at 100% 100%, rgba(247, 148, 29, 0.35), transparent 60%),
+              radial-gradient(60% 90% at 100% 100%, rgba(255, 112, 0, 0.35), transparent 60%),
               linear-gradient(150deg, #12305A 0%, var(--fr-navy) 70%);
             color: #FFFFFF;
           }
-          .light-eyebrow { color: #FFB55C; }
+          .light-eyebrow { color: #FF8900; }
           .app-banner-title {
             font-size: clamp(1.7rem, 1.1rem + 2vw, 2.8rem);
             font-weight: 800;

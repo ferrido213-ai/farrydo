@@ -236,7 +236,7 @@ const JobPositions = () => {
               <button
                 type="submit"
                 disabled={saving}
-                className="flex-1 rounded-lg bg-[#FFB300] hover:bg-[#E5A100] text-slate-900 px-4 py-2.5 text-sm font-bold uppercase tracking-wider transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex-1 rounded-lg bg-[#E86400] hover:bg-[#E5A100] text-slate-900 px-4 py-2.5 text-sm font-bold uppercase tracking-wider transition-colors disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {saving ? 'Saving...' : editingId ? 'Update' : 'Create'}
               </button>

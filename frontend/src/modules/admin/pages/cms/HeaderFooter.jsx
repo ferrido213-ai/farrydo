@@ -18,7 +18,7 @@ const HeaderFooter = () => {
   const [colors, setColors] = useState({
     headerBg: '#ffffff',
     headerText: '#212529',
-    headerActive: '#4f46e5',
+    headerActive: '#002B60',
     footerBg: '#111827',
     footerText: '#ffffff'
   });

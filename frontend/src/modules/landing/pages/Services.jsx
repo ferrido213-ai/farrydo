@@ -79,7 +79,7 @@ const Services = ({ openBookingModal }) => {
                   <div className="s-card-content">
                     <div className="s-title-row">
                       <div className="s-icon-bg">
-                        <IconComp size={22} color="#F7941D" />
+                        <IconComp size={22} color="#FF7000" />
                       </div>
                       <h3 className="s-title">{s.title}</h3>
                     </div>
@@ -92,7 +92,7 @@ const Services = ({ openBookingModal }) => {
                       <div className="s-features-list">
                         {s.features.map((feat, i) => (
                           <div key={i} className="sf-item">
-                            <CheckCircle size={15} color="#F7941D" />
+                            <CheckCircle size={15} color="#FF7000" />
                             <span>{feat}</span>
                           </div>
                         ))}
@@ -132,7 +132,7 @@ const Services = ({ openBookingModal }) => {
           .service-detail-card:hover {
             transform: translateY(-5px);
             box-shadow: var(--shadow-lg);
-            border-color: #F7941D;
+            border-color: #FF7000;
           }
 
           .s-card-img-box {
@@ -151,14 +151,14 @@ const Services = ({ openBookingModal }) => {
             position: absolute;
             top: 14px;
             right: 14px;
-            background: rgba(7, 21, 43, 0.85);
+            background: rgba(0, 19, 58, 0.85);
             backdrop-filter: blur(6px);
-            color: #F7941D;
+            color: #FF7000;
             font-size: 11.5px;
             font-weight: 600;
             padding: 4px 12px;
             border-radius: 20px;
-            border: 1px solid rgba(247, 148, 29, 0.4);
+            border: 1px solid rgba(255, 112, 0, 0.4);
           }
 
           .s-card-content {
@@ -178,7 +178,7 @@ const Services = ({ openBookingModal }) => {
           .s-icon-bg {
             width: 40px;
             height: 40px;
-            background: rgba(247, 148, 29, 0.1);
+            background: rgba(255, 112, 0, 0.1);
             border-radius: 10px;
             display: flex;
             align-items: center;

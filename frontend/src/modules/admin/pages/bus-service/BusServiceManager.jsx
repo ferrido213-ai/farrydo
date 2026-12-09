@@ -2971,7 +2971,7 @@ const BusServiceManager = ({
                               icon={{
                                 path: window.google.maps.SymbolPath.CIRCLE,
                                 scale: 9,
-                                fillColor: '#4f46e5',
+                                fillColor: '#002B60',
                                 fillOpacity: 1,
                                 strokeColor: '#ffffff',
                                 strokeWeight: 2,

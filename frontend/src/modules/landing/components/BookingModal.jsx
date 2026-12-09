@@ -104,7 +104,7 @@ const BookingModal = ({ isOpen, onClose, selectedVehicle = null }) => {
             </div>
 
             <div className="input-group">
-              <label><MapPin size={16} color="#F7941D" /> Pickup Location</label>
+              <label><MapPin size={16} color="#FF7000" /> Pickup Location</label>
               <input 
                 type="text" 
                 value={pickup} 
@@ -114,7 +114,7 @@ const BookingModal = ({ isOpen, onClose, selectedVehicle = null }) => {
             </div>
 
             <div className="input-group">
-              <label><MapPin size={16} color="#F7941D" /> Drop Location</label>
+              <label><MapPin size={16} color="#FF7000" /> Drop Location</label>
               <input 
                 type="text" 
                 value={drop} 
@@ -125,7 +125,7 @@ const BookingModal = ({ isOpen, onClose, selectedVehicle = null }) => {
 
             <div className="input-row">
               <div className="input-group">
-                <label><Calendar size={16} color="#F7941D" /> Date & Time</label>
+                <label><Calendar size={16} color="#FF7000" /> Date & Time</label>
                 <input 
                   type="date" 
                   value={date} 
@@ -134,7 +134,7 @@ const BookingModal = ({ isOpen, onClose, selectedVehicle = null }) => {
               </div>
 
               <div className="input-group">
-                <label><User size={16} color="#F7941D" /> Passengers</label>
+                <label><User size={16} color="#FF7000" /> Passengers</label>
                 <select value={passengers} onChange={(e) => setPassengers(e.target.value)}>
                   <option value="1">1 Passenger</option>
                   <option value="2">2 Passengers</option>
@@ -145,7 +145,7 @@ const BookingModal = ({ isOpen, onClose, selectedVehicle = null }) => {
             </div>
 
             <div className="vehicle-selector">
-              <label className="section-sublabel"><Car size={16} color="#F7941D" /> Select Preferred Vehicle</label>
+              <label className="section-sublabel"><Car size={16} color="#FF7000" /> Select Preferred Vehicle</label>
               <div className="vehicle-grid">
                 {vehicleOptions.map((v) => (
                   <div 
@@ -224,7 +224,7 @@ const BookingModal = ({ isOpen, onClose, selectedVehicle = null }) => {
             )}
 
             <div className="security-notice">
-              <Shield size={16} color="#F7941D" />
+              <Shield size={16} color="#FF7000" />
               <span>Zero cancellation fee • Pay directly to driver or via UPI after trip</span>
             </div>
 
@@ -247,7 +247,7 @@ const BookingModal = ({ isOpen, onClose, selectedVehicle = null }) => {
         {step === 3 && (
           <div className="modal-body text-center py-6">
             <div className="success-icon-box">
-              <CheckCircle2 size={56} color="#F7941D" />
+              <CheckCircle2 size={56} color="#FF7000" />
             </div>
             <h4 className="confirm-title">Cab Booked Successfully!</h4>
             <p className="confirm-text">
@@ -273,7 +273,7 @@ const BookingModal = ({ isOpen, onClose, selectedVehicle = null }) => {
             left: 0;
             right: 0;
             bottom: 0;
-            background-color: rgba(7, 21, 43, 0.85);
+            background-color: rgba(0, 19, 58, 0.85);
             backdrop-filter: blur(8px);
             display: flex;
             align-items: center;
@@ -283,8 +283,8 @@ const BookingModal = ({ isOpen, onClose, selectedVehicle = null }) => {
           }
 
           .modal-card {
-            background-color: #0C1B30;
-            border: 1px solid rgba(247, 148, 29, 0.3);
+            background-color: #002B60;
+            border: 1px solid rgba(255, 112, 0, 0.3);
             border-radius: 16px;
             width: 100%;
             max-width: 540px;
@@ -312,15 +312,15 @@ const BookingModal = ({ isOpen, onClose, selectedVehicle = null }) => {
             align-items: flex-start;
             padding: 20px 24px;
             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-            background-color: #07152B;
+            background-color: #00133A;
           }
 
           .modal-badge {
             display: inline-block;
             font-size: 11px;
             font-weight: 600;
-            color: #F7941D;
-            background: rgba(247, 148, 29, 0.12);
+            color: #FF7000;
+            background: rgba(255, 112, 0, 0.12);
             padding: 2px 8px;
             border-radius: 4px;
             margin-bottom: 4px;
@@ -374,7 +374,7 @@ const BookingModal = ({ isOpen, onClose, selectedVehicle = null }) => {
           }
 
           .tab-pill.active {
-            background-color: #F7941D;
+            background-color: #FF7000;
             color: #FFFFFF;
             font-weight: 600;
           }
@@ -411,12 +411,12 @@ const BookingModal = ({ isOpen, onClose, selectedVehicle = null }) => {
           }
 
           .vehicle-card-item:hover {
-            border-color: rgba(247, 148, 29, 0.5);
+            border-color: rgba(255, 112, 0, 0.5);
           }
 
           .vehicle-card-item.selected {
-            border-color: #F7941D;
-            background: rgba(247, 148, 29, 0.12);
+            border-color: #FF7000;
+            background: rgba(255, 112, 0, 0.12);
           }
 
           .v-item-header {
@@ -432,7 +432,7 @@ const BookingModal = ({ isOpen, onClose, selectedVehicle = null }) => {
           }
 
           .v-rate {
-            color: #F7941D;
+            color: #FF7000;
           }
 
           .v-item-sub {
@@ -469,11 +469,11 @@ const BookingModal = ({ isOpen, onClose, selectedVehicle = null }) => {
           }
 
           .sum-val.highlight {
-            color: #F7941D;
+            color: #FF7000;
           }
 
           .sum-val.fare {
-            color: #F7941D;
+            color: #FF7000;
             font-weight: 700;
             font-size: 14px;
           }
@@ -493,7 +493,7 @@ const BookingModal = ({ isOpen, onClose, selectedVehicle = null }) => {
             gap: 8px;
             font-size: 12px;
             color: #94A3B8;
-            background: rgba(247, 148, 29, 0.06);
+            background: rgba(255, 112, 0, 0.06);
             padding: 8px 12px;
             border-radius: 6px;
           }
@@ -526,8 +526,8 @@ const BookingModal = ({ isOpen, onClose, selectedVehicle = null }) => {
           }
 
           .driver-assign-card {
-            background: rgba(247, 148, 29, 0.08);
-            border: 1px solid rgba(247, 148, 29, 0.2);
+            background: rgba(255, 112, 0, 0.08);
+            border: 1px solid rgba(255, 112, 0, 0.2);
             border-radius: 10px;
             padding: 14px;
             margin-top: 14px;

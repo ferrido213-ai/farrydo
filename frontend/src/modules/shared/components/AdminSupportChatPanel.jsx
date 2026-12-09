@@ -716,7 +716,7 @@ const SupportChatPanel = ({
     {
       title: 'Total Conversations',
       value: 245 + conversations.length,
-      icon: <MessageSquare size={18} className="text-[#0B1220]" />,
+      icon: <MessageSquare size={18} className="text-[#001B49]" />,
       bg: 'bg-indigo-50/40 border-indigo-100',
     },
     {
@@ -786,11 +786,11 @@ const SupportChatPanel = ({
       {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/60 bg-white px-6 py-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FFC400]/10 text-[#0B1220]">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FF7000]/10 text-[#001B49]">
             <MessageSquare size={22} className="stroke-[2.5]" />
           </div>
           <div>
-            <h1 className="text-lg font-bold text-[#0B1220] tracking-tight">Chats</h1>
+            <h1 className="text-lg font-bold text-[#001B49] tracking-tight">Chats</h1>
             <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
               Admin ↔ User ↔ Driver ↔ Vendor Conversations
             </p>
@@ -841,7 +841,7 @@ const SupportChatPanel = ({
           <div key={idx} className={`flex items-center justify-between p-4 rounded-[18px] border bg-white shadow-[0_2px_10px_rgba(0,0,0,0.02)] hover:shadow-md transition-all duration-300 hover:-translate-y-0.5 group ${stat.bg}`}>
             <div>
               <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{stat.title}</p>
-              <h3 className="text-xl font-bold text-[#0B1220] mt-1 group-hover:scale-105 transition-transform origin-left">{stat.value}</h3>
+              <h3 className="text-xl font-bold text-[#001B49] mt-1 group-hover:scale-105 transition-transform origin-left">{stat.value}</h3>
             </div>
             <div className="p-2.5 bg-white rounded-xl shadow-sm border border-slate-100">
               {stat.icon}
@@ -891,7 +891,7 @@ const SupportChatPanel = ({
           <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
             {loading && conversations.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 text-slate-400 gap-2.5">
-                <Loader2 size={22} className="animate-spin text-[#FFC400]" />
+                <Loader2 size={22} className="animate-spin text-[#FF7000]" />
                 <span className="text-xs font-semibold">Syncing support desk...</span>
               </div>
             ) : visibleConversations.length === 0 ? (
@@ -899,7 +899,7 @@ const SupportChatPanel = ({
                 <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-sm border border-slate-100 text-slate-400 mb-2 animate-bounce">
                   <LifeBuoy size={16} />
                 </div>
-                <h3 className="text-[11px] font-bold text-[#0B1220] uppercase tracking-wider">No Chats</h3>
+                <h3 className="text-[11px] font-bold text-[#001B49] uppercase tracking-wider">No Chats</h3>
                 <p className="text-[10px] font-medium text-slate-455 mt-1 max-w-[170px]">
                   Incoming support chats will appear here.
                 </p>
@@ -909,7 +909,7 @@ const SupportChatPanel = ({
                   disabled={isRefreshing}
                   className="mt-3.5 px-2.5 py-1 text-[9px] font-bold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors uppercase flex items-center gap-1.5 justify-center mx-auto"
                 >
-                  {isRefreshing && <Loader2 size={10} className="animate-spin text-[#FFC400]" />}
+                  {isRefreshing && <Loader2 size={10} className="animate-spin text-[#FF7000]" />}
                   <span>Refresh</span>
                 </button>
               </div>
@@ -925,7 +925,7 @@ const SupportChatPanel = ({
                       setMobileShowChat(true);
                     }}
                     className={`flex w-full items-start gap-3 rounded-[16px] border p-3.5 text-left transition-all relative group ${isSel
-                        ? 'border-slate-100 bg-[#FFC400]/5 shadow-sm shadow-[#FFC400]/10 before:absolute before:left-0 before:top-3 before:bottom-3 before:w-[3.5px] before:bg-[#FFC400] before:rounded-r-md'
+                        ? 'border-slate-100 bg-[#FF7000]/5 shadow-sm shadow-[#FF7000]/10 before:absolute before:left-0 before:top-3 before:bottom-3 before:w-[3.5px] before:bg-[#FF7000] before:rounded-r-md'
                         : 'border-transparent bg-transparent hover:bg-slate-100/50'
                       }`}
                   >
@@ -963,7 +963,7 @@ const SupportChatPanel = ({
                     </div>
 
                     {conversation.unreadCount > 0 && (
-                      <span className="absolute right-3 bottom-3 rounded-full bg-[#FFC400] px-2 py-0.5 text-[9px] font-bold text-[#0B1220]">
+                      <span className="absolute right-3 bottom-3 rounded-full bg-[#FF7000] px-2 py-0.5 text-[9px] font-bold text-[#001B49]">
                         {conversation.unreadCount}
                       </span>
                     )}
@@ -1218,7 +1218,7 @@ const SupportChatPanel = ({
           ) : (
             /* Selected Chat Professional Empty State */
             <div className="flex-1 flex flex-col items-center justify-center bg-white p-8 text-center">
-              <div className="w-16 h-16 rounded-[22px] bg-[#FFC400]/10 border border-[#FFC400]/20 flex items-center justify-center text-[#0B1220] mb-5">
+              <div className="w-16 h-16 rounded-[22px] bg-[#FF7000]/10 border border-[#FF7000]/20 flex items-center justify-center text-[#001B49] mb-5">
                 <LifeBuoy size={28} className="stroke-[2.5]" />
               </div>
               <h3 className="text-base font-bold text-slate-900 font-poppins">Welcome to Appzeto  Support Center</h3>
@@ -1232,7 +1232,7 @@ const SupportChatPanel = ({
                     handleSelectConversation(visibleConversations[0].conversationKey);
                   }
                 }}
-                className="mt-6 px-4 py-2 bg-[#FFC400] text-[#0B1220] text-xs font-bold rounded-xl shadow-sm hover:scale-[1.02] active:scale-[0.98] transition-all uppercase"
+                className="mt-6 px-4 py-2 bg-[#FF7000] text-[#001B49] text-xs font-bold rounded-xl shadow-sm hover:scale-[1.02] active:scale-[0.98] transition-all uppercase"
               >
                 View Active Conversations
               </button>
@@ -1245,7 +1245,7 @@ const SupportChatPanel = ({
           <aside className="hidden lg:flex flex-col shrink-0 w-[22%] bg-white border-l border-slate-200/60 p-5 overflow-y-auto">
             <div className="flex items-center gap-2 mb-5">
               <Info size={16} className="text-slate-400" />
-              <h3 className="text-xs font-bold text-[#0B1220] uppercase tracking-wider">Session Info</h3>
+              <h3 className="text-xs font-bold text-[#001B49] uppercase tracking-wider">Session Info</h3>
             </div>
 
             {selectedConversation ? (

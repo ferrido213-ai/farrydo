@@ -9,25 +9,25 @@
    by the booking modal, which renders outside the landing subtree. */
 
 :root {
-  --primary-navy: #0B1F3A;
-  --navy-dark: #07152B;
-  --navy-card: #0C1B30;
+  --primary-navy: #001B49;
+  --navy-dark: #00133A;
+  --navy-card: #002B60;
   /* one step deeper than navy-dark, for the recessed bands */
-  --navy-deep: #050F20;
+  --navy-deep: #000D2B;
 
-  --primary-teal: #F7941D;
-  --teal-hover: #E27D0C;
-  --teal-light: rgba(247, 148, 29, 0.12);
-  --teal-bright: #FFB55C;
+  --primary-teal: #FF7000;
+  --teal-hover: #E86400;
+  --teal-light: rgba(255, 112, 0, 0.12);
+  --teal-bright: #FF8900;
   --teal-ink: #9A4A05;
 
   /* Warm off-white instead of #FFF for large fields — pure white next to a
      saturated teal reads cheap and glares on an OLED phone. */
-  --bg-light: #F1F3F7;
+  --bg-light: #EBEFF6;
   --bg-white: #FBFBFC;
   --bg-raised: #FFFFFF;
 
-  --text-dark: #0B1220;
+  --text-dark: #001B49;
   --text-body: #334155;
   --text-muted: #64748B;
   --text-light: #94A3B8;
@@ -41,10 +41,10 @@
 
   /* Layered shadows with a hairline top highlight, so surfaces read as material
      rather than as a rectangle with a grey outline. */
-  --shadow-sm: 0 1px 2px rgba(11, 18, 32, 0.04), 0 4px 12px rgba(11, 18, 32, 0.045);
-  --shadow-md: 0 2px 4px rgba(11, 18, 32, 0.045), 0 12px 28px rgba(11, 18, 32, 0.07);
-  --shadow-lg: 0 4px 8px rgba(11, 18, 32, 0.05), 0 24px 54px rgba(11, 18, 32, 0.1);
-  --shadow-teal: 0 6px 14px rgba(247, 148, 29, 0.28), 0 18px 40px rgba(247, 148, 29, 0.18);
+  --shadow-sm: 0 1px 2px rgba(0, 27, 73, 0.04), 0 4px 12px rgba(0, 27, 73, 0.045);
+  --shadow-md: 0 2px 4px rgba(0, 27, 73, 0.045), 0 12px 28px rgba(0, 27, 73, 0.07);
+  --shadow-lg: 0 4px 8px rgba(0, 27, 73, 0.05), 0 24px 54px rgba(0, 27, 73, 0.1);
+  --shadow-teal: 0 6px 14px rgba(255, 112, 0, 0.28), 0 18px 40px rgba(255, 112, 0, 0.18);
   --hairline: inset 0 1px 0 rgba(255, 255, 255, 0.85);
   --hairline-dark: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
@@ -143,10 +143,10 @@
     width: 8px;
   }
   ::-webkit-scrollbar-track {
-    background: #0B1F3A;
+    background: #001B49;
   }
   ::-webkit-scrollbar-thumb {
-    background: #F7941D;
+    background: #FF7000;
     border-radius: 4px;
   }
 
@@ -269,9 +269,9 @@
     overflow: hidden;
     background-color: var(--navy-deep);
     background-image:
-      radial-gradient(110% 130% at 12% -10%, rgba(247, 148, 29, 0.22) 0%, transparent 52%),
+      radial-gradient(110% 130% at 12% -10%, rgba(255, 112, 0, 0.22) 0%, transparent 52%),
       radial-gradient(90% 120% at 88% 0%, rgba(43, 92, 168, 0.28) 0%, transparent 55%),
-      linear-gradient(160deg, #08182F 0%, #0B1F3A 55%, #071328 100%);
+      linear-gradient(160deg, #001640 0%, #001B49 55%, #001236 100%);
     border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   }
 
@@ -288,7 +288,7 @@
 
   .page-hero .page-tag {
     backdrop-filter: blur(6px);
-    border: 1px solid rgba(247, 148, 29, 0.3);
+    border: 1px solid rgba(255, 112, 0, 0.3);
   }
 
   .page-tag {
@@ -410,7 +410,7 @@
   }
 
   .btn-teal {
-    background-image: linear-gradient(180deg, #FFA640 0%, var(--primary-teal) 48%, #D9730A 100%);
+    background-image: linear-gradient(180deg, #FFAA00 0%, var(--primary-teal) 48%, #E86400 100%);
     color: var(--text-white);
     box-shadow: var(--shadow-teal), inset 0 1px 0 rgba(255, 255, 255, 0.34),
       inset 0 -1px 0 rgba(0, 0, 0, 0.12);
@@ -418,7 +418,7 @@
 
   .btn-teal:hover {
     transform: translateY(-2px);
-    box-shadow: 0 10px 20px rgba(247, 148, 29, 0.34), 0 26px 52px rgba(247, 148, 29, 0.22),
+    box-shadow: 0 10px 20px rgba(255, 112, 0, 0.34), 0 26px 52px rgba(255, 112, 0, 0.22),
       inset 0 1px 0 rgba(255, 255, 255, 0.4);
   }
 
@@ -432,7 +432,7 @@
 
   .btn-outline-light:hover {
     background: rgba(255, 255, 255, 0.13);
-    border-color: rgba(247, 148, 29, 0.65);
+    border-color: rgba(255, 112, 0, 0.65);
     color: #FFFFFF;
     transform: translateY(-2px);
   }
@@ -491,7 +491,7 @@
   .input-group input:focus,
   .input-group select:focus {
     border-color: var(--primary-teal);
-    box-shadow: 0 0 0 2px rgba(247, 148, 29, 0.2);
+    box-shadow: 0 0 0 2px rgba(255, 112, 0, 0.2);
   }
 
   .input-group select option {
@@ -802,7 +802,7 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    background: rgba(247, 148, 29, 0.15);
+    background: rgba(255, 112, 0, 0.15);
     color: var(--primary-teal);
     font-weight: 700;
     letter-spacing: 0.5px;
