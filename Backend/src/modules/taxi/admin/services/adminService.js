@@ -11249,6 +11249,8 @@ export const createDriverNeededDocument = async (payload) => {
     verification_type: verificationType,
     is_editable: normalizeBoolean(payload.is_editable),
     is_required: normalizeBoolean(payload.is_required),
+    // Also asked in the driver app's My Vehicle > add vehicle screen.
+    is_vehicle_document: normalizeBoolean(payload.is_vehicle_document),
     active: payload.active !== undefined ? normalizeBoolean(payload.active) : true,
     ...keys,
   });
@@ -11340,6 +11342,9 @@ export const updateDriverNeededDocument = async (id, payload) => {
   }
   if (payload.is_required !== undefined) {
     item.is_required = normalizeBoolean(payload.is_required);
+  }
+  if (payload.is_vehicle_document !== undefined) {
+    item.is_vehicle_document = normalizeBoolean(payload.is_vehicle_document);
   }
   if (payload.active !== undefined) {
     item.active = normalizeBoolean(payload.active);

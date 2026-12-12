@@ -48,7 +48,7 @@ const driverNeededDocumentSchema = new mongoose.Schema(
     },
     verification_type: {
       type: String,
-      enum: ['none', 'driving_license', 'pan', 'gstin', 'rc'],
+      enum: ['none', 'driving_license', 'pan', 'gstin', 'rc', 'bank_account'],
       default: 'none',
       trim: true,
       index: true,

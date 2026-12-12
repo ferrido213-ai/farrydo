@@ -1587,7 +1587,11 @@ export const completeDriverOnboarding = async ({ registrationId, phone, document
   const requiredDocuments = configuredUploadFields
     .filter((field) => Boolean(field.required) && matchesDocumentRole(field.account_type, session.role))
     .map((field) => field.key);
-  const missingDocuments = requiredDocuments.filter((key) => !normalizedDocuments?.[key]);
+  // A required document counts only with an actual uploaded image: an entry
+  // that carries just a number or an empty placeholder used to pass.
+  const hasUploadedFile = (doc) =>
+    Boolean(doc && (doc.secureUrl || doc.previewUrl || doc.imageUrl || doc.url || (Array.isArray(doc.images) && doc.images.some(Boolean))));
+  const missingDocuments = requiredDocuments.filter((key) => !hasUploadedFile(normalizedDocuments?.[key]));
   if (requiredDocuments.length === 0 && String(session.role || '').toLowerCase() !== 'owner') {
     throw new ApiError(400, 'Driver documents are not set up yet. Please try again later or contact support.');
   }
