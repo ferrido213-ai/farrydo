@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { env } from '../../../../config/env.js';
 import { ApiError } from '../../../../utils/ApiError.js';
+import { invalidateCachedValue } from '../../../../utils/cache.js';
 import { SetPrice } from '../../admin/models/SetPrice.js';
 import { Vehicle } from '../../admin/models/Vehicle.js';
 import { Driver } from '../models/Driver.js';
@@ -190,7 +191,7 @@ export const serializeDriverWallet = async (driver) => {
     isTransferEnabled: wallet.rules.isTransferEnabled,
     minimumTopUpAmount: wallet.rules.minimumTopUpAmount,
     minimumTransferAmount: wallet.rules.minimumTransferAmount,
-    isBlocked: !wallet.rules.isWalletEnabled || ((wallet.isBlocked || isBelowMinimumBalance) && !covered),
+    isBlocked: !wallet.rules.isWalletEnabled || (isBelowMinimumBalance && !covered),
   };
 };
 
@@ -216,7 +217,10 @@ export const ensureDriverWalletCanAcceptRide = async (driverOrId, { session } = 
     : null;
   const balanceWaived = Boolean(subscription);
 
-  const isBlocked = wallet.isBlocked || !wallet.rules.isWalletEnabled || (isBelowMinimumBalance && !balanceWaived);
+  // Judged on the balance as it stands, never on the stored flag: that flag is
+  // set when a pass ends, and trusting it kept drivers offline even after the
+  // admin lowered the minimum their balance now meets.
+  const isBlocked = !wallet.rules.isWalletEnabled || (isBelowMinimumBalance && !balanceWaived);
 
   if (isBlocked) {
     await Driver.findByIdAndUpdate(driver._id, {
@@ -356,6 +360,22 @@ export const syncDriverWalletBlockedFlag = async (driverId) => {
   }
 
   return isBlocked;
+};
+
+/**
+ * Re-checks every driver after the admin saves the wallet or subscription
+ * settings, since dispatch filters on the stored flag. Fleet drivers run off
+ * the owner's wallet and are not gated by it.
+ */
+export const syncAllDriverWalletBlockedFlags = async () => {
+  await Promise.all([
+    invalidateCachedValue('cache:settings:wallet'),
+    invalidateCachedValue('cache:settings:driver_subscription'),
+  ]);
+
+  for await (const driver of Driver.find({ owner_id: null }).select('_id').lean().cursor()) {
+    await syncDriverWalletBlockedFlag(driver._id);
+  }
 };
 
 export const grantDriverJoiningBonus = async ({ driverId, grantedBy = null }) => {

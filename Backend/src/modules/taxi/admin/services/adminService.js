@@ -65,6 +65,7 @@ import { comparePassword, hashPassword } from '../../driver/services/authService
 import { grantDriverJoiningBonus,
   applyDriverWalletAdjustment,
   serializeDriverWallet,
+  syncAllDriverWalletBlockedFlags,
 } from '../../driver/services/walletService.js';
 import { purchaseDriverSubscriptionFromJoiningBonus } from '../../driver/services/driverSubscriptionService.js';
 import { notifyDriver } from '../../driver/services/driverNotificationService.js';
@@ -12424,6 +12425,13 @@ export const getGeneralSettings = async (category) => {
   };
 };
 
+// Not awaited by the save: the settings are stored either way.
+const recheckDriverWalletBlocks = () => {
+  syncAllDriverWalletBlockedFlags().catch((error) => {
+    console.error('Driver wallet re-check after settings change failed', error);
+  });
+};
+
 export const updateGeneralSettings = async (category, payload) => {
   const bizSettings = await ensureBusinessSettings();
   const appSettings = await ensureAppSettings();
@@ -12445,6 +12453,7 @@ export const updateGeneralSettings = async (category, payload) => {
     appSettings[key] = { ...(appSettings[key] || {}), ...newValues };
     appSettings.markModified(key);
     await appSettings.save();
+    if (key === 'wallet_setting') recheckDriverWalletBlocks();
     return { settings: appSettings[key] };
   }
 
@@ -12456,6 +12465,7 @@ export const updateGeneralSettings = async (category, payload) => {
   bizSettings[bizKey] = { ...(bizSettings[bizKey] || {}), ...newValues };
   bizSettings.markModified(bizKey);
   await bizSettings.save();
+  if (bizKey === 'driver_subscription') recheckDriverWalletBlocks();
   return { settings: bizSettings[bizKey] };
 };
 
