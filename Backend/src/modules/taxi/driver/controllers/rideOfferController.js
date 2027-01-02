@@ -4,6 +4,7 @@ import { Vehicle } from '../../admin/models/Vehicle.js';
 import { Driver } from '../models/Driver.js';
 import { RIDE_STATUS } from '../../constants/index.js';
 import { resolveTransportDispatchConfig } from '../../services/transportSettingsService.js';
+import { resolvePickupDistances } from '../../services/pickupDistanceService.js';
 import { serializeTollCharges } from '../../services/rideService.js';
 import { markDriverRejectedFromDispatch } from '../../services/dispatchService.js';
 
@@ -23,28 +24,6 @@ const ok = (res, data, extra = {}) => res.json({ success: true, data, ...extra }
 
 const asIdSet = (values = []) => new Set((values || []).map((value) => String(value)));
 
-/// Straight-line metres between two GeoJSON [lng, lat] pairs, or null when
-/// either is missing/invalid. A local copy of the dispatch service's helper so
-/// a replayed offer shows the same "x km away" pickup line as the live socket
-/// one, without this controller depending on that large service module.
-const distanceBetweenCoordsMeters = (from, to) => {
-  if (!Array.isArray(from) || !Array.isArray(to) || from.length < 2 || to.length < 2) {
-    return null;
-  }
-  const [fromLng, fromLat] = from.map(Number);
-  const [toLng, toLat] = to.map(Number);
-  if ([fromLng, fromLat, toLng, toLat].some((value) => !Number.isFinite(value))) {
-    return null;
-  }
-  const EARTH_RADIUS_M = 6371000;
-  const toRadians = (deg) => (deg * Math.PI) / 180;
-  const dLat = toRadians(toLat - fromLat);
-  const dLng = toRadians(toLng - fromLng);
-  const a = Math.sin(dLat / 2) ** 2
-    + Math.cos(toRadians(fromLat)) * Math.cos(toRadians(toLat)) * Math.sin(dLng / 2) ** 2;
-  return EARTH_RADIUS_M * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-};
-
 export const getPendingRideOffers = asyncHandler(async (req, res) => {
   const driverId = String(req.auth.sub);
   const [dispatchConfig, biddingDispatchConfig, driverDoc] = await Promise.all([
@@ -54,7 +33,6 @@ export const getPendingRideOffers = asyncHandler(async (req, res) => {
     // distance the live socket offer carries. lean + single field; null-safe.
     Driver.findById(driverId).select('location').lean(),
   ]);
-  const driverCoords = driverDoc?.location?.coordinates;
 
   // An offer is only worth replaying while its dispatch is still plausibly
   // live. Beyond the whole search window the ride is either taken or about to
@@ -89,9 +67,17 @@ export const getPendingRideOffers = asyncHandler(async (req, res) => {
     : [];
   const vehicleNameById = new Map(vehicles.map((v) => [String(v._id), v.name || '']));
 
-  const offers = rides
-    .filter((ride) => !asIdSet(ride?.dispatchTracking?.rejectedDriverIds).has(driverId))
-    .map((ride) => {
+  const openRides = rides.filter(
+    (ride) => !asIdSet(ride?.dispatchTracking?.rejectedDriverIds).has(driverId),
+  );
+  // The same road distance the live offer carried, usually from its cache.
+  const pickupMeters = await Promise.all(openRides.map(async (ride) => {
+    const distances = await resolvePickupDistances(ride.pickupLocation?.coordinates, driverDoc ? [driverDoc] : []);
+    return distances.get(driverId)?.meters ?? null;
+  }));
+
+  const offers = openRides
+    .map((ride, index) => {
       const rider = ride.userId && typeof ride.userId === 'object' ? ride.userId : {};
       const lastDispatchAt = ride?.dispatchTracking?.lastDispatchAttemptAt
         ? new Date(ride.dispatchTracking.lastDispatchAttemptAt)
@@ -132,10 +118,7 @@ export const getPendingRideOffers = asyncHandler(async (req, res) => {
         scheduledAt: ride.scheduledAt || null,
         estimatedDistanceMeters: ride.estimatedDistanceMeters || 0,
         estimatedDurationMinutes: ride.estimatedDurationMinutes || 0,
-        pickupDistanceMeters: distanceBetweenCoordsMeters(
-          driverCoords,
-          ride.pickupLocation?.coordinates,
-        ),
+        pickupDistanceMeters: pickupMeters[index],
         vehicleTypeId: ride.vehicleTypeId ? String(ride.vehicleTypeId) : null,
         vehicleTypeIds: (ride.dispatchVehicleTypeIds || []).map(String),
         vehicleLabel: vehicleNameById.get(String(ride.vehicleTypeId || '')) || '',

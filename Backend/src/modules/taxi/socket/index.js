@@ -27,7 +27,7 @@ import {
   startDispatchFlow,
 } from '../services/dispatchService.js';
 import { findZoneByPickup } from '../services/matchingService.js';
-import { acceptRideAssignment, createRideRecord, getRideRoom, submitRideBid } from '../services/rideService.js';
+import { acceptRideAssignment, createRideRecord, DRIVER_TOO_FAR, getRideRoom, submitRideBid } from '../services/rideService.js';
 import { SOCKET_EVENTS } from './events.js';
 import { registerRideSocketHandlers } from './handlers/rideSocketHandler.js';
 import { registerBusSocketHandlers } from '../bus/socket/busSocketHandlers.js';
@@ -329,6 +329,7 @@ export const configureTaxiSocketServer = async (httpServer) => {
           await Driver.findByIdAndUpdate(identity.sub, {
             socketId: socket.id,
             location: toPoint(normalizedCoords, 'coordinates'),
+            locationUpdatedAt: new Date(now),
             heading: resolvedHeading,
             zoneId: zone?._id || null,
           });
@@ -465,7 +466,13 @@ export const configureTaxiSocketServer = async (httpServer) => {
         }
 
         // First successful transaction wins; later accepts are rejected by the service layer.
-        const ride = await acceptRideAssignment({ rideId, driverId: identity.sub });
+        const ride = await acceptRideAssignment({ rideId, driverId: identity.sub }).catch(async (error) => {
+          // Counts as a decline, so the ride is not offered to them again.
+          if (error?.details?.code === DRIVER_TOO_FAR) {
+            await markDriverRejectedFromDispatch(rideId, identity.sub).catch(() => null);
+          }
+          throw error;
+        });
         joinRideRoom(socket, ride._id);
         await notifyRideAccepted(ride);
 

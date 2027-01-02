@@ -9,7 +9,9 @@ import { Vehicle } from '../admin/models/Vehicle.js';
 import { WalletTransaction } from '../driver/models/WalletTransaction.js';
 import { applyDriverWalletAdjustment } from '../driver/services/walletService.js';
 import { matchDrivers } from './matchingService.js';
+import { keepDriversInRange, resolvePickupDistances } from './pickupDistanceService.js';
 import {
+  DISPATCH_TOP_DRIVERS,
   RIDE_LIVE_STATUS,
   RIDE_STATUS,
 } from '../constants/index.js';
@@ -51,33 +53,6 @@ const MAX_TIMER_MS = 2_147_483_647;
 
 const roundMoney = (value) => Math.round((Number(value || 0) + Number.EPSILON) * 100) / 100;
 
-/// Straight-line metres between two GeoJSON `[lng, lat]` pairs.
-///
-/// Good enough for the "x km away" line on an offer card — the driver is being
-/// told roughly how far the pickup is, not given a route.
-const distanceBetweenCoordsMeters = (from, to) => {
-  if (!Array.isArray(from) || !Array.isArray(to) || from.length < 2 || to.length < 2) {
-    return null;
-  }
-
-  const [fromLng, fromLat] = from.map(Number);
-  const [toLng, toLat] = to.map(Number);
-  if ([fromLng, fromLat, toLng, toLat].some((value) => !Number.isFinite(value))) {
-    return null;
-  }
-
-  const EARTH_RADIUS_M = 6371000;
-  const toRadians = (deg) => (deg * Math.PI) / 180;
-  const dLat = toRadians(toLat - fromLat);
-  const dLng = toRadians(toLng - fromLng);
-  const a = Math.sin(dLat / 2) ** 2
-    + Math.cos(toRadians(fromLat)) * Math.cos(toRadians(toLat)) * Math.sin(dLng / 2) ** 2;
-
-  return EARTH_RADIUS_M * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-};
-
-/// Empty rather than "0.0" when unknown, so the card can hide the line instead
-/// of claiming the pickup is zero kilometres away.
 const formatOfferKm = (meters) => {
   const value = Number(meters);
   if (!Number.isFinite(value) || value < 0) return '';
@@ -270,16 +245,22 @@ const matchDispatchDrivers = async ({
     vehicleTypeIds: dispatchVehicleTypeIds,
   };
 
-  let result = await matchDrivers(ride.pickupLocation.coordinates, {
-    ...sharedOptions,
-    serviceLocationId: ride.service_location_id || null,
-  });
+  const pickupCoords = ride.pickupLocation.coordinates;
+  const matchInRange = async (serviceLocationId) => {
+    const result = await matchDrivers(pickupCoords, {
+      ...sharedOptions,
+      // Extra candidates, because some drop out once the road is measured.
+      limit: DISPATCH_TOP_DRIVERS * 3,
+      serviceLocationId,
+    });
+    const drivers = await keepDriversInRange({ pickupCoords, drivers: result.drivers, rangeMeters: radius });
+    return { ...result, drivers: drivers.slice(0, DISPATCH_TOP_DRIVERS) };
+  };
+
+  let result = await matchInRange(ride.service_location_id || null);
 
   if (!result.drivers.length && ride.service_location_id) {
-    result = await matchDrivers(ride.pickupLocation.coordinates, {
-      ...sharedOptions,
-      serviceLocationId: null,
-    });
+    result = await matchInRange(null);
   }
 
   return result;
@@ -776,7 +757,11 @@ const emitRideRequestToDrivers = async ({
   // Resolved once per dispatch wave, not per driver — every driver in this
   // wave is being offered the same ride, so the label is identical for all
   // of them.
-  const vehicleLabel = await resolveVehicleLabel(ride.vehicleTypeId);
+  const [vehicleLabel, pickupDistances] = await Promise.all([
+    resolveVehicleLabel(ride.vehicleTypeId),
+    resolvePickupDistances(ride.pickupLocation?.coordinates, targetDrivers),
+  ]);
+  const pickupMetersFor = (driver) => pickupDistances.get(String(driver._id))?.meters ?? null;
 
   for (const driver of targetDrivers) {
     emitToDriver(driver._id, 'rideRequest', {
@@ -797,14 +782,11 @@ const emitRideRequestToDrivers = async ({
       scheduledAt: ride.scheduledAt || null,
       estimatedDistanceMeters: ride.estimatedDistanceMeters || 0,
       estimatedDurationMinutes: ride.estimatedDurationMinutes || 0,
-      // Straight-line metres from THIS driver to the pickup, so the offer card
+      // Road metres from THIS driver to the pickup, so the offer card
       // can show how far away the pickup is. Computed per driver because each
       // one is in a different place. Null when either coordinate is missing,
       // which the app renders as a dash rather than a guessed distance.
-      pickupDistanceMeters: distanceBetweenCoordsMeters(
-        driver?.location?.coordinates,
-        ride.pickupLocation?.coordinates,
-      ),
+      pickupDistanceMeters: pickupMetersFor(driver),
       vehicleTypeId: ride.vehicleTypeId ? String(ride.vehicleTypeId) : null,
       vehicleTypeIds: dispatchVehicleTypeIds,
       vehicleLabel,
@@ -870,12 +852,7 @@ const emitRideRequestToDrivers = async ({
         riderImage: ride.userId?.profileImage || '',
         pickupAddress: ride.pickupAddress || '',
         dropAddress: ride.dropAddress || '',
-        pickupDistanceKm: formatOfferKm(
-          distanceBetweenCoordsMeters(
-            driver?.location?.coordinates,
-            ride.pickupLocation?.coordinates,
-          ),
-        ),
+        pickupDistanceKm: formatOfferKm(pickupMetersFor(driver) ?? NaN),
         tripDistanceKm: formatOfferKm(ride.estimatedDistanceMeters),
         vehicleIconType: ride.vehicleIconType || '',
         // The real catalog name ("Zi Mini Truck") when the vehicle resolved;
@@ -1359,12 +1336,10 @@ const scheduleNextAttempt = (rideId, nextAttemptIndex, retryDelayMs) => {
   saveDispatchState(rideId, { timer });
 };
 
-const getAttemptRadiusMeters = (baseDistanceMeters, attemptIndex) => {
-  const safeBaseDistance = Math.max(1000, Number(baseDistanceMeters) || 0);
-  const growthMultiplier = Math.min(1 + (Math.max(0, attemptIndex) * 0.5), 3);
-
-  return Math.round(safeBaseDistance * growthMultiplier);
-};
+/// Every attempt searches the range the admin set. It used to widen on each
+/// retry up to three times that, so a 5 km setting rang drivers 15 km away.
+const getSearchRangeMeters = (dispatchConfig) =>
+  Math.max(1000, Number(dispatchConfig.baseDistanceMeters || dispatchConfig.maxDistanceMeters) || 0);
 
 /// Whether a scheduled ride should ring drivers who already missed it. Its
 /// customer booked ahead and is not watching the search, so one short ring per
@@ -1417,10 +1392,7 @@ const dispatchAttempt = async (rideId, attemptIndex = 0) => {
     const dispatchConfig = await resolveTransportDispatchConfig({
       bidding: ride.pricingNegotiationMode === 'driver_bid',
     });
-    const radius = getAttemptRadiusMeters(
-      dispatchConfig.baseDistanceMeters || dispatchConfig.maxDistanceMeters,
-      attemptIndex,
-    );
+    const radius = getSearchRangeMeters(dispatchConfig);
     const dispatchVehicleTypeIds = getDispatchVehicleTypeIds(ride);
     if (dispatchConfig.dispatchType === 'one_by_one' && attemptIndex > 0 && dispatchState.driverIds.length) {
       closeDriverRequestWindow(rideId, dispatchState.driverIds);
@@ -1521,15 +1493,11 @@ const dispatchAttempt = async (rideId, attemptIndex = 0) => {
 };
 
 /// Whether any driver of the booked type could take an immediate ride right
-/// now, searched as widely as dispatch itself ever searches (its last, widest
-/// attempt). Used before creating the ride, so the rider is told "no Auto
+/// now, searched over the same range as dispatch. Used before creating the ride, so the rider is told "no Auto
 /// nearby" instead of a booking that can only time out.
 export const hasDriversForImmediateBooking = async ({ pickupCoords, vehicleTypeId, vehicleTypeIds, serviceLocationId = null }) => {
   const dispatchConfig = await resolveTransportDispatchConfig({ bidding: false });
-  const radius = getAttemptRadiusMeters(
-    dispatchConfig.baseDistanceMeters || dispatchConfig.maxDistanceMeters,
-    Number.MAX_SAFE_INTEGER,
-  );
+  const radius = getSearchRangeMeters(dispatchConfig);
   const ids = [...new Set([vehicleTypeId, ...(Array.isArray(vehicleTypeIds) ? vehicleTypeIds : [])]
     .map((id) => String(id || '').trim())
     .filter(Boolean))];
@@ -1701,10 +1669,7 @@ export const notifyLateAvailableDriver = async (driverId) => {
       }
 
       const attemptIndex = Number.isInteger(dispatchState.radiusIndex) ? dispatchState.radiusIndex : 0;
-      const radius = getAttemptRadiusMeters(
-        dispatchConfig.baseDistanceMeters || dispatchConfig.maxDistanceMeters,
-        attemptIndex,
-      );
+      const radius = getSearchRangeMeters(dispatchConfig);
       const dispatchVehicleTypeIds = getDispatchVehicleTypeIds(ride);
       const { zone, drivers, searchRadiusMeters } = await matchDispatchDrivers({
         ride,

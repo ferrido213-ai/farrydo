@@ -544,6 +544,12 @@ const driverSchema = new mongoose.Schema(
         default: [0, 0],
       },
     },
+    // When the phone last sent its position. `updatedAt` cannot stand in for
+    // it: a wallet or profile change moves that too.
+    locationUpdatedAt: {
+      type: Date,
+      default: null,
+    },
     routeBooking: {
       enabled: {
         type: Boolean,

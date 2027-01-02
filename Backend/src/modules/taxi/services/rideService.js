@@ -24,7 +24,8 @@ import { ABSOLUTE_MAX_MULTIPLIER, getSurgeAt, getSurgeProfiles, surgeForVehicle 
 import { estimateTolls, isRoundTripValue } from './tollService.js';
 import { classifyTrip } from './tripCategoryService.js';
 import { getTipSettings } from './appSettingsService.js';
-import { getBidRideSettings } from './transportSettingsService.js';
+import { isTooFarToAccept } from './pickupDistanceService.js';
+import { getBidRideSettings, resolveTransportDispatchConfig } from './transportSettingsService.js';
 import { resolveBiddingPolicy } from './biddingPolicyService.js';
 import { resolveRideRoute } from './routeService.js';
 import { processRideCashback } from '../rewards/services/rewardsService.js';
@@ -2009,6 +2010,25 @@ export const listRideHistoryForIdentity = async ({ role, entityId, limit = 50, p
   };
 };
 
+export const DRIVER_TOO_FAR = 'DRIVER_TOO_FAR';
+
+/// Dispatch can only use the last position a phone sent. Accepting is the
+/// first moment the driver's current one is known, so it is checked again.
+/// Trips for later are exempt: where the driver is now says nothing about then.
+const ensureDriverNearPickup = async ({ ride, driver }) => {
+  if (isRideScheduledForFuture(ride)) return;
+
+  const { baseDistanceMeters } = await resolveTransportDispatchConfig();
+  const tooFar = await isTooFarToAccept({
+    pickupCoords: ride.pickupLocation?.coordinates,
+    driver,
+    rangeMeters: baseDistanceMeters,
+  });
+  if (tooFar) {
+    throw new ApiError(409, 'You are too far from the pickup to take this ride', { code: DRIVER_TOO_FAR });
+  }
+};
+
 export const acceptRideAssignment = async ({ rideId, driverId }) => {
   // Written without a transaction on purpose.
   //
@@ -2071,6 +2091,7 @@ export const acceptRideAssignment = async ({ rideId, driverId }) => {
   }
 
   await ensureDriverWalletCanAcceptRide(driver);
+  await ensureDriverNearPickup({ ride, driver });
 
   // A trip booked for later does not occupy the driver now — they keep taking
   // rides until it is due.
@@ -2436,7 +2457,7 @@ export const listRideBidsForUser = async ({ rideId, userId }) => {
 
 export const submitRideBid = async ({ rideId, driverId, bidFare }) => {
   const ride = await Ride.findById(rideId).select(
-    '_id userId driverId vehicleTypeId dispatchVehicleTypeIds status liveStatus fare baseFare bookingMode pricingNegotiationMode biddingStatus bidStepAmount bidFloorFare userMaxBidFare bidCeilingMaxFare',
+    '_id userId driverId vehicleTypeId dispatchVehicleTypeIds status liveStatus fare baseFare bookingMode pricingNegotiationMode biddingStatus bidStepAmount bidFloorFare userMaxBidFare bidCeilingMaxFare pickupLocation scheduledAt',
   );
 
   if (!ride) {
@@ -2458,11 +2479,13 @@ export const submitRideBid = async ({ rideId, driverId, bidFare }) => {
     isOnRide: false,
     'wallet.isBlocked': { $ne: true },
     ...driverVehicleFilter,
-  }).select('name phone profileImage vehicleType vehicleNumber vehicleColor vehicleMake vehicleModel rating');
+  }).select('name phone profileImage vehicleType vehicleNumber vehicleColor vehicleMake vehicleModel rating location');
 
   if (!driver) {
     throw new ApiError(409, 'Driver is unavailable to bid on this ride');
   }
+
+  await ensureDriverNearPickup({ ride, driver });
 
   const blockedDriverIds = await getDriverIdsBlockedByUpcomingScheduledRides([driverId]);
   if (blockedDriverIds.has(String(driverId))) {

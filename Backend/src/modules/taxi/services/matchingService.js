@@ -10,6 +10,22 @@ import { getDriverIdsBlockedByUpcomingScheduledRides } from './rideService.js';
 
 const EARTH_RADIUS_METERS = 6371000;
 
+/// A driver whose phone has sent no position for this long is not offered
+/// rides. Long on purpose: the driver app only sends after about 25 m of
+/// movement, so a driver parked and waiting goes quiet. Override with
+/// DRIVER_LOCATION_MAX_AGE_HOURS; 0 switches it off.
+const DRIVER_LOCATION_MAX_AGE_MS = Math.max(0, Number(process.env.DRIVER_LOCATION_MAX_AGE_HOURS ?? 12) || 0) * 60 * 60 * 1000;
+
+/// Drivers with no recorded time are kept: it is filled in by their next update.
+const buildRecentLocationClause = () => (DRIVER_LOCATION_MAX_AGE_MS > 0
+  ? [{
+      $or: [
+        { locationUpdatedAt: null },
+        { locationUpdatedAt: { $gte: new Date(Date.now() - DRIVER_LOCATION_MAX_AGE_MS) } },
+      ],
+    }]
+  : []);
+
 const normalizeVehicleKey = (value = '') => String(value || '').trim().toLowerCase();
 
 const normalizeVehicleKeys = (vehicles = []) => {
@@ -94,6 +110,7 @@ const buildDriverMatchFilters = ({ zoneId, serviceLocationId, vehicleTypeId, veh
         ],
       },
       vehicleTypeFilter,
+      ...buildRecentLocationClause(),
     ],
     ...(zoneId ? { zoneId } : {}),
     ...(serviceLocationId ? { service_location_id: serviceLocationId } : {}),
