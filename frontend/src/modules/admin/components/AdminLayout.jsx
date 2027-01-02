@@ -12,6 +12,7 @@ import { adminService } from '../services/adminService';
 import { isMenuAllowed } from '../constants/adminAccess';
 import { ADMIN_SIDEBAR_SECTIONS } from '../constants/adminSidebar';
 import toast from 'react-hot-toast';
+import { PaymentAlertsPanel, usePaymentAlerts } from './PaymentAlerts';
 import AdminSplashScreen from './AdminSplashScreen';
 import AdminThemeToggle from '../theme/AdminThemeToggle';
 import { ADMIN_TOPICS, notifyAdminDataChanged } from '../utils/adminLiveRefresh';
@@ -1036,6 +1037,15 @@ const AdminLayout = () => {
     () => driverActivity.results.filter((item) => new Date(item.createdAt || 0).getTime() > driverActivitySeenAt).length,
     [driverActivity.results, driverActivitySeenAt],
   );
+  const openPayments = () => {
+    setIsNotificationsOpen(false);
+    navigate('/admin/payments');
+  };
+  const paymentAlerts = usePaymentAlerts({
+    enabled: mode === ADMIN_MODE && Boolean(localStorage.getItem('adminToken')),
+    onScreen: isNotificationsOpen && notificationTab === 'payments',
+    onOpen: openPayments,
+  });
   const extraSidebarCounts = useSidebarExtraCounts({
     enabled: mode === ADMIN_MODE && Boolean(localStorage.getItem('adminToken')),
     pathname: location.pathname,
@@ -1090,13 +1100,16 @@ const AdminLayout = () => {
           ? { current_page: 1, last_page: 1, total: supportTicketAlerts.count }
           : notificationTab === 'drivers'
             ? { current_page: 1, last_page: 1, total: driverActivity.count }
+            : notificationTab === 'payments'
+            ? { current_page: 1, last_page: 1, total: paymentAlerts.items.length }
             : { current_page: 1, last_page: 1, total: chatNotifications.length };
 
   const totalNotificationItems =
     rideRequestUnreadCount +
     bookingUnreadCount +
     effectiveChatUnreadCount +
-    driverActivityUnreadCount;
+    driverActivityUnreadCount +
+    paymentAlerts.unreadCount;
 
   // Tickets and driver activity clear by being handled (or seen), not by
   // "Flush", so they never count as flushable here.
@@ -1105,7 +1118,7 @@ const AdminLayout = () => {
       ? visibleRideRequestResults.length
       : notificationTab === 'bookings'
         ? pagedBookings.results.length
-        : notificationTab === 'tickets' || notificationTab === 'drivers'
+        : notificationTab === 'tickets' || notificationTab === 'drivers' || notificationTab === 'payments'
           ? 0
           : visibleChatNotifications.length;
 
@@ -1445,7 +1458,7 @@ const AdminLayout = () => {
           return;
         }
 
-        if (notificationTab === 'chats' || notificationTab === 'tickets' || notificationTab === 'drivers') {
+        if (notificationTab === 'chats' || notificationTab === 'tickets' || notificationTab === 'drivers' || notificationTab === 'payments') {
           return;
         }
 
@@ -1517,6 +1530,7 @@ const AdminLayout = () => {
       new_booking: ADMIN_TOPICS.trips,
       'support_ticket:new_message': ADMIN_TOPICS.support,
       'support_ticket:answered': ADMIN_TOPICS.support,
+      'reward:claim:new': ADMIN_TOPICS.rewards,
     };
     const liveRefreshHandlers = Object.entries(liveRefreshTopics).map(([event, topic]) => {
       const handler = () => notifyAdminDataChanged(topic);
@@ -1631,10 +1645,41 @@ const AdminLayout = () => {
       );
     };
 
+    // A rider or driver claimed a reward and is waiting for the admin to
+    // approve/deliver it — show who claimed it and which reward.
+    const handleRewardClaimNew = (data = {}) => {
+      const who = data.audience === 'driver' ? 'Driver' : 'Rider';
+      toast(
+        (t) => (
+          <div className="text-[12px] leading-snug">
+            <p className="font-extrabold text-[13px] text-slate-900">New reward claim</p>
+            <p className="text-slate-600">
+              {who}: {data.name || '—'}{data.phone ? ` - ${data.phone}` : ''}
+            </p>
+            {data.rewardTitle ? (
+              <p className="text-slate-500">
+                {data.rewardTitle}
+                {data.rewardType === 'coupon' && data.walletAmount ? ` · ₹${data.walletAmount}` : ''}
+              </p>
+            ) : null}
+            <button
+              type="button"
+              className="mt-1.5 text-[11px] font-bold text-white bg-amber-500 rounded px-2 py-1"
+              onClick={() => { toast.dismiss(t.id); navigate('/admin/rewards/claims'); }}
+            >
+              Open claims
+            </button>
+          </div>
+        ),
+        { duration: 10000, id: `reward-claim-${data.claimId || Date.now()}` },
+      );
+    };
+
     socketService.on('new_driver_registration', handleDriverRegistrationNew);
     socketService.on('driver:registration:new', handleDriverRegistrationNew);
     socketService.on('driver:profile_change:new', handleDriverProfileChangeNew);
     socketService.on('driver:withdrawal:new', handleDriverWithdrawalNew);
+    socketService.on('reward:claim:new', handleRewardClaimNew);
 
     socketService.on('new_booking', (data = {}) => {
       const label = String(data.type || '').toLowerCase() === 'parcel' ? 'Parcel delivery' : 'Ride';
@@ -1740,6 +1785,7 @@ const AdminLayout = () => {
       socketService.off('driver:registration:new', handleDriverRegistrationNew);
       socketService.off('driver:profile_change:new', handleDriverProfileChangeNew);
       socketService.off('driver:withdrawal:new', handleDriverWithdrawalNew);
+      socketService.off('reward:claim:new', handleRewardClaimNew);
       socketService.off('new_booking');
       socketService.off('chat:message', handleSupportChatNotification);
       socketService.off('support_ticket:new_message', handleSupportTicketMessage);
@@ -1786,7 +1832,7 @@ const AdminLayout = () => {
                   className="flex flex-col"
                 >
                   <h3 className="text-sm font-bold leading-tight text-white tracking-tight">
-                    {mode === OWNER_MODE ? 'Owner Panel' : appName || 'APPZETO'}
+                    {mode === OWNER_MODE ? 'Owner Panel' : appName || 'FERRIDO'}
                   </h3>
                   <div className="mt-0.5 flex items-center gap-1.5">
                     <span className="text-[9px] font-bold uppercase tracking-wider text-[#FF8900]">
@@ -1987,7 +2033,7 @@ const AdminLayout = () => {
               </button>
 
               <div
-                className={`notification-dropdown absolute right-0 top-full z-40 mt-2 w-[280px] max-h-[320px] flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl transition-all duration-300 ${isNotificationsOpen ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0 pointer-events-none'
+                className={`notification-dropdown absolute right-0 top-full z-40 mt-2 w-[330px] max-h-[320px] flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl transition-all duration-300 ${isNotificationsOpen ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0 pointer-events-none'
                   }`}
               >
                 <div className="border-b border-slate-50 px-3 py-2 bg-slate-50/50 shrink-0">
@@ -2067,6 +2113,16 @@ const AdminLayout = () => {
                       {driverActivityUnreadCount > 0 ? (
                         <span className="absolute -right-0.5 -top-0.5 inline-flex h-1.5 w-1.5 rounded-full bg-rose-500" />
                       ) : null}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNotificationTab('payments')}
+                      className={`flex-1 rounded px-1.5 py-1 text-[9px] font-medium transition-all ${notificationTab === 'payments'
+                        ? 'bg-slate-900 text-white shadow-sm'
+                        : 'text-slate-500 hover:text-slate-900'
+                        }`}
+                    >
+                      Payments{paymentAlerts.unreadCount > 0 ? ` (${paymentAlerts.unreadCount})` : ''}
                     </button>
                   </div>
                 </div>
@@ -2209,6 +2265,13 @@ const AdminLayout = () => {
                         ))}
                       </div>
                     )
+                  ) : notificationTab === 'payments' ? (
+                    <PaymentAlertsPanel
+                      items={paymentAlerts.items}
+                      highlightAfter={paymentAlerts.highlightAfter}
+                      formatTime={formatRelativeAdminTime}
+                      onOpen={openPayments}
+                    />
                   ) : notificationTab === 'drivers' ? (
                     driverActivity.results.length === 0 ? (
                       <div className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-8 text-center">
@@ -2386,7 +2449,7 @@ const AdminLayout = () => {
                   >
                     <div className="px-3 py-2 border-b border-slate-100 mb-1 bg-slate-50/50 rounded-t-lg">
                       <p className="text-[10px] font-semibold text-slate-500 mb-0.5">Account</p>
-                      <p className="text-[12px] font-medium text-slate-900 truncate">{adminProfile?.email || 'root@Appzeto .cloud'}</p>
+                      <p className="text-[12px] font-medium text-slate-900 truncate">{adminProfile?.email || 'Admin'}</p>
                     </div>
 
                     <div className="p-1 space-y-0.5">

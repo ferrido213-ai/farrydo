@@ -187,6 +187,7 @@ import {
   saveAdminLandingContent,
   getRideRequests,
   getPayments,
+  getRecentPayments,
   getPaymentSubscribers,
   getDriverSubscriptionAnalytics,
   getPaymentInvoice,
@@ -499,6 +500,7 @@ adminRouter.get('/admin/ongoing-rides', getOngoingRides);
 adminRouter.get('/admin/ride-requests', getRideRequests);
 // One ledger of every payment, and an invoice PDF for each.
 adminRouter.get('/admin/payments', getPayments);
+adminRouter.get('/admin/payments/recent', getRecentPayments);
 // Toll plazas and per-vehicle toll prices for outstation trips.
 adminRouter.get('/admin/tolls', listTollPlazas);
 adminRouter.get('/admin/tolls/preview', previewRouteTolls);

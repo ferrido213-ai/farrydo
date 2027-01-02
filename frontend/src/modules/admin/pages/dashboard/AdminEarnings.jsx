@@ -248,8 +248,8 @@ const AdminEarnings = () => {
   const totalCommission = Number(summary.adminCommission || 0);
   const grossFare = Number(summary.grossFare || 0);
   const driverEarnings = Number(summary.driverEarnings || 0);
-  const averageCommission = Number(summary.averageCommission || 0);
-  const totalTrips = Number(summary.totalTrips || 0);
+  const driverSubscriptionEarning = Number(summary.subscriptionRevenue || 0);
+  const customerSubscriptionEarning = Number(summary.customerSubscriptionRevenue || 0);
   const cashCommission = Number(summary.byCash || 0);
   const onlineCommission = Number(summary.byOnline || 0);
 
@@ -407,13 +407,13 @@ const AdminEarnings = () => {
           { label: "Gross Ride Fare", value: currency(grossFare), icon: Wallet, cardBg: "!bg-blue-500", metric: 'gross-fare' },
           { label: "Driver Earnings", value: currency(driverEarnings), icon: TrendingUp, cardBg: "!bg-emerald-500", metric: 'driver-earnings' },
           { label: "Net Platform Revenue", value: currency(netPlatformRevenue), icon: ShieldCheck, cardBg: "!bg-violet-500", metric: 'net-revenue' },
-          { label: "Average Commission", value: currency(averageCommission), icon: BarChart3, cardBg: "!bg-fuchsia-500", metric: 'average-commission' },
+          { label: "Driver Subscription Earning", value: currency(driverSubscriptionEarning), icon: BarChart3, cardBg: "!bg-fuchsia-500", metric: 'driver-subscriptions' },
           { label: "Cash Commission", value: currency(cashCommission), icon: UserRound, cardBg: "!bg-slate-600", metric: 'cash-commission' },
           { label: "Online Commission", value: currency(onlineCommission), icon: Car, cardBg: "!bg-teal-500", metric: 'online-commission' },
           // The withdrawal requests page already lists these, with approve and pay actions.
           { label: "Pending Settlements", value: currency(pendingSettlements), icon: Clock, cardBg: "!bg-orange-500", to: '/admin/drivers/wallet/withdrawals' },
           { label: "Refund Amount", value: currency(refundAmount), icon: AlertTriangle, cardBg: "!bg-rose-500", metric: 'refunds' },
-          { label: "Completed Transactions", value: totalTrips, icon: CheckCircle, cardBg: "!bg-sky-500", metric: 'completed' }
+          { label: "Customer Subscription Earning", value: currency(customerSubscriptionEarning), icon: CheckCircle, cardBg: "!bg-sky-500", metric: 'customer-subscriptions' }
         ].map((kpi, idx) => (
           <motion.div
             key={idx}

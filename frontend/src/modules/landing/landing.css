@@ -901,3 +901,49 @@ transform: scale(1) translateY(0);
 from { opacity: 0; transform: translateY(12px); }
 to { opacity: 1; transform: translateY(0); }
 }
+
+/* Hindi and Gujarati. Sora has neither script and Poppins has no Gujarati, and
+   both scripts carry marks above and below the line that the tight Latin
+   headline spacing would clip. */
+.zicab-landing[data-lang='hi'] {
+  --font-display: 'Poppins', 'Nirmala UI', sans-serif;
+}
+
+.zicab-landing[data-lang='gu'] {
+  --font-main: 'Poppins', 'Hind Vadodara', 'Nirmala UI', sans-serif;
+  --font-display: 'Hind Vadodara', 'Nirmala UI', sans-serif;
+}
+
+.zicab-landing:is([data-lang='hi'], [data-lang='gu'])
+  :is(h1, h2, h3, h4, .hero-title, .page-title, .section-title) {
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+
+.zicab-landing:is([data-lang='hi'], [data-lang='gu']) .hero-title {
+  font-size: clamp(2.2rem, 1.4rem + 3.2vw, 4rem);
+  font-style: normal;
+}
+
+/* Each headline line is its own clipping box for the entrance; give the marks room. */
+.zicab-landing:is([data-lang=hi], [data-lang=gu]) .hero-line {
+  padding-top: 0.22em;
+  padding-bottom: 0.16em;
+  margin-top: -0.2em;
+}
+
+@media (min-width: 993px) and (max-width: 1280px) {
+  .zicab-landing .desktop-nav {
+    gap: 10px;
+  }
+
+  .zicab-landing .desktop-nav .nav-link-btn {
+    font-size: 13.5px;
+  }
+}
+
+@media (max-width: 420px) {
+  .zicab-landing .logo-tagline {
+    display: none;
+  }
+}

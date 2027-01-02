@@ -74,6 +74,7 @@ export const adminService = {
   getOwnerDashboard: () => api.get('/admin/owner-management/dashboard'),
   getDriverRegistrationCount: () => api.get('/admin/drivers/registrations/pending/count'),
   getPendingDriverWithdrawalCount: () => api.get('/admin/wallet/drivers/withdrawals/pending/count'),
+  getRecentPayments: (params = {}) => api.get('/admin/payments/recent', { params }),
   getDriverActivityFeed: (params = {}) => api.get('/admin/drivers/activity-feed', { params }),
   approveDriverDeleteRequest: (id) => api.patch(`/admin/drivers/delete-requests/${id}/approve`),
   rejectDriverDeleteRequest: (id, adminNote = '') => api.patch(`/admin/drivers/delete-requests/${id}/reject`, { adminNote }),

@@ -410,7 +410,7 @@ const getVehicleType = (vehicleTypeId, registerFor = '') => {
 const getGenericVehicleTypeFromCatalog = (vehicle = {}) => {
   const value = String(vehicle.icon_types || vehicle.name || '').trim().toLowerCase();
 
-  if (value.includes('bike')) {
+  if (value.includes('bike') || value.includes('scooty')) {
     return 'bike';
   }
 
@@ -1128,10 +1128,9 @@ export const saveDriverVehicle = async ({
   const selectedLocation = getServiceLocationName(selectedServiceLocation) || String(locationName || city || '').trim();
   const normalizedServiceCategories = normalizeServiceCategories(serviceCategories, registerFor || session.role || 'taxi');
   const normalizedRegisterFor = getPrimaryRegisterFor(normalizedServiceCategories, registerFor || session.role || 'taxi');
-  // Drivers can enroll in more than one vehicle category now (e.g. both
-  // ZI Cab AC and ZI Cab Non-AC). Older app builds still send a single
-  // `vehicleTypeId`, so that's folded in too — de-duplicated, in case it
-  // duplicates one already in the list.
+  // A driver registers one vehicle, so one vehicle type. The app can send the
+  // choice as a list, a single id or both, so the two are merged and
+  // de-duplicated here and anything beyond one is refused below.
   const normalizedVehicleTypeIds = [
     ...new Set(
       [...(Array.isArray(vehicleTypeIds) ? vehicleTypeIds : []), vehicleTypeId]
@@ -1191,6 +1190,9 @@ export const saveDriverVehicle = async ({
 
     requireField('serviceCategories', normalizedServiceCategories, 'Service category');
     requireField('vehicleTypeId', normalizedVehicleTypeIds, 'Vehicle type');
+    if (normalizedVehicleTypeIds.length > 1) {
+      throw new ApiError(400, 'Select only one vehicle type');
+    }
     if (!normalizedRcNumber) {
       throw new ApiError(400, 'RC number is required');
     }

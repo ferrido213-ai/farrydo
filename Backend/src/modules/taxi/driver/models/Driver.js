@@ -270,6 +270,23 @@ const driverSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // Claims for the bonus on a paid top-up; see grantDriverTopUpBonus.
+    topUpBonusGrantedAt: {
+      type: Date,
+      default: null,
+    },
+    topUpBonusPaymentIds: {
+      type: [String],
+      default: undefined,
+      select: false,
+    },
+    // Withdrawal requests already paid out of this wallet. Written in the same
+    // update as the debit, so one request can never be debited twice.
+    paidWithdrawalRequestIds: {
+      type: [String],
+      default: undefined,
+      select: false,
+    },
     approve: {
       type: Boolean,
       default: true,

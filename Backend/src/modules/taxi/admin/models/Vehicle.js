@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { DELIVERY_CATEGORIES } from '../data/deliveryCategories.js';
 
 const { ObjectId } = mongoose.Schema.Types;
 
@@ -14,6 +15,11 @@ const VEHICLE_ICON_TYPES = [
   'Luxary',
   'premium',
   'suv',
+  'scooty',
+  'car_5_seater',
+  'car_7_seater',
+  'bus',
+  'mini_bus',
 ];
 
 const VEHICLE_CATEGORIES = [
@@ -23,12 +29,7 @@ const VEHICLE_CATEGORIES = [
   'auto',
 ];
 
-const DELIVERY_CATEGORY_TYPES = [
-  '',
-  'trucks',
-  '2wheeler',
-  'movers',
-];
+const DELIVERY_CATEGORY_TYPES = ['', ...DELIVERY_CATEGORIES.map((category) => category.id)];
 
 const DELIVERY_DISTANCE_PRICING_DEFAULTS = {
   enabled: false,
@@ -37,6 +38,9 @@ const DELIVERY_DISTANCE_PRICING_DEFAULTS = {
   distance_price: 0,
   free_time: 0,
   time_price: 0,
+  // Flat extra charge added to the fare when the customer picks Fast Delivery.
+  // Admin-configurable per delivery vehicle; defaults to 40.
+  fast_delivery_charge: 40,
 };
 
 const vehicleSchema = new mongoose.Schema(
@@ -128,6 +132,11 @@ const vehicleSchema = new mongoose.Schema(
       time_price: {
         type: Number,
         default: DELIVERY_DISTANCE_PRICING_DEFAULTS.time_price,
+      },
+      fast_delivery_charge: {
+        type: Number,
+        default: DELIVERY_DISTANCE_PRICING_DEFAULTS.fast_delivery_charge,
+        min: 0,
       },
     },
     service_tax: {

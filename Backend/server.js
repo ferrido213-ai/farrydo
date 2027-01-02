@@ -12,6 +12,7 @@ import { startBusHoldSweeper } from './src/modules/taxi/bus/services/busSeatSync
 import { startDhabaAlertLoop } from './src/modules/taxi/bus/services/dhabaService.js';
 import { startChannelWebhookRetryLoop } from './src/modules/taxi/bus/services/busChannelService.js';
 import { startChannelPullLoop } from './src/modules/taxi/bus/services/busChannelSyncService.js';
+import { startDriverChallengeLoop } from './src/modules/taxi/challenges/services/challengeService.js';
 
 const bootstrap = async () => {
   await connectDatabase();
@@ -36,6 +37,7 @@ const bootstrap = async () => {
   startDhabaAlertLoop();
   startChannelWebhookRetryLoop();
   startChannelPullLoop();
+  startDriverChallengeLoop();
 
   // Loopback by default: nginx is the only thing that should reach these
   // processes, and with several instances on 5000-5003 a public bind would let

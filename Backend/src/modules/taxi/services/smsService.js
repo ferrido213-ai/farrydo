@@ -196,12 +196,57 @@ const buildSmsPayload = ({ phone, otp, appName, authMode = 'apiKey' }) => {
   return payload;
 };
 
+const isSmsGatewayOn = () => Boolean(process.env.SMS_GATEWAY_URL && process.env.SMS_GATEWAY_KEY);
+
+// Shared OTP service: it holds the sender ID and DLT text. Never retried here,
+// because after a timeout the customer may already have the first SMS.
+const sendViaSmsGateway = async ({ phone, otp, purpose }) => {
+  let response;
+  let answer = {};
+  try {
+    response = await fetch(`${process.env.SMS_GATEWAY_URL}/v1/send-otp`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.SMS_GATEWAY_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ phone: String(phone), otp: String(otp), type: 'login' }),
+      signal: AbortSignal.timeout(25000),
+    });
+    answer = (await response.json().catch(() => null)) || {};
+  } catch (error) {
+    console.error(`[smsService] SMS gateway unreachable for ${purpose}: ${error.name}`);
+    throw new ApiError(502, 'Could not send the OTP right now. Please try again in a minute.');
+  }
+
+  if (!response.ok || !answer.success) {
+    console.error(`[smsService] SMS gateway refused ${purpose}: HTTP ${response.status} ${answer.message || ''}`);
+    if (response.status === 429) {
+      throw new ApiError(429, 'Too many OTP requests. Please try again in a few minutes.');
+    }
+    if (response.status === 400) {
+      throw new ApiError(400, 'A valid Indian mobile number is required for OTP');
+    }
+    throw new ApiError(502, 'Could not send the OTP right now. Please try again in a minute.');
+  }
+
+  return {
+    mode: 'live',
+    message: 'OTP sent successfully',
+    jobId: answer.messageId || null,
+  };
+};
+
 export const sendOtpSms = async ({ phone, otp, purpose = 'otp' }) => {
   if (isTruthy(env.sms.useDefaultOtp)) {
     return {
       mode: 'debug',
       message: 'Default OTP mode enabled',
     };
+  }
+
+  if (isSmsGatewayOn()) {
+    return sendViaSmsGateway({ phone, otp, purpose });
   }
 
   const config = getSmsIndiaHubConfig();

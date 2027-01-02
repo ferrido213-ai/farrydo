@@ -7,7 +7,7 @@ import {
 } from '../services/deliveryService.js';
 
 export const createDelivery = async (req, res) => {
-  const { pickup, drop, pickupAddress, dropAddress, fare, vehicleTypeId, vehicleTypeIds, vehicleIconType, vehicleIconUrl, paymentMethod, parcel } = req.body;
+  const { pickup, drop, pickupAddress, dropAddress, fare, vehicleTypeId, vehicleTypeIds, vehicleIconType, vehicleIconUrl, paymentMethod, parcel, additionalPickups, urgent } = req.body;
 
   const delivery = await createDeliveryRecord({
     userId: req.auth.sub,
@@ -22,6 +22,8 @@ export const createDelivery = async (req, res) => {
     vehicleIconUrl,
     paymentMethod,
     parcel,
+    additionalPickups,
+    urgent,
   });
 
   res.status(201).json({
@@ -31,9 +33,9 @@ export const createDelivery = async (req, res) => {
 };
 
 export const getDeliveryQuote = async (req, res) => {
-  const { vehicleTypeId, pickup, drop, parcel } = req.body;
+  const { vehicleTypeId, pickup, drop, parcel, additionalPickups, urgent } = req.body;
 
-  const quote = await getDeliveryQuoteBreakdown({ vehicleTypeId, pickup, drop, parcel });
+  const quote = await getDeliveryQuoteBreakdown({ vehicleTypeId, pickup, drop, parcel, additionalPickups, urgent });
 
   res.json({
     success: true,

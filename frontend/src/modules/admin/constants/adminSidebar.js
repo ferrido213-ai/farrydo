@@ -5,6 +5,7 @@ import {
   Clock,
   FileText,
   Gavel,
+  Gift,
   Home,
   IndianRupee,
   Receipt,
@@ -187,6 +188,16 @@ export const ADMIN_SIDEBAR_SECTIONS = [
           { label: 'User Referral Settings', path: '/admin/referrals/user-settings', permission: 'referrals.view' },
           { label: 'Driver Referral Settings', path: '/admin/referrals/driver-settings', permission: 'referrals.view' },
           { label: 'Referral Translation', path: '/admin/referrals/translation', permission: 'referrals.view' },
+        ],
+      },
+      {
+        icon: Gift,
+        label: 'Rewards & Challenges',
+        subItems: [
+          { label: 'Reward Settings', path: '/admin/rewards/settings', permission: 'settings.view' },
+          { label: 'Reward Levels', path: '/admin/rewards/levels', permission: 'settings.view' },
+          { label: 'Reward Claims', path: '/admin/rewards/claims', permission: 'settings.view' },
+          { label: 'Driver Challenges', path: '/admin/driver-challenges', permission: 'settings.view' },
         ],
       },
       {

@@ -231,6 +231,7 @@ const defaultFormData = {
     distance_price: '',
     free_time: '',
     time_price: '',
+    fast_delivery_charge: '',
   },
   service_tax: '0',
   admin_commission_type_from_driver: '1',
@@ -245,23 +246,24 @@ const defaultFormData = {
 };
 
 const DELIVERY_CATEGORY_OPTIONS = [
-  {
-    id: 'trucks',
-    title: 'Trucks',
-    image: trucksImg,
-    description: 'Heavy goods, loaders, and cargo-style delivery vehicles.',
-  },
+  // The client's order; the website and the admin form keep the same one.
   {
     id: '2wheeler',
-    title: '2 Wheeler',
+    title: 'Bike Parcel',
     image: bikeImg,
     description: 'Fast lightweight parcel bikes and two-wheel delivery options.',
   },
   {
     id: 'auto',
-    title: 'Auto',
+    title: 'Auto Parcel',
     image: '/2_AutoRickshaw.png',
     description: 'Classic three-wheeler Indian auto rickshaw for fast local parcel delivery.',
+  },
+  {
+    id: 'trucks',
+    title: 'Mini Truck Parcel',
+    image: trucksImg,
+    description: 'Heavy goods, loaders, and cargo-style delivery vehicles.',
   },
   {
     id: 'movers',
@@ -293,6 +295,7 @@ const normalizeDeliveryDistancePricing = (value = {}) => ({
   distance_price: String(value?.distance_price ?? ''),
   free_time: String(value?.free_time ?? ''),
   time_price: String(value?.time_price ?? ''),
+  fast_delivery_charge: String(value?.fast_delivery_charge ?? ''),
 });
 
 const clampNonNegativeInput = (value) => {
@@ -628,6 +631,7 @@ const VehicleType = ({ mode: propMode }) => {
               // for any reason silently switched off its waiting charge.
               free_time: Number(formData.delivery_distance_pricing?.free_time || 0),
               time_price: Number(formData.delivery_distance_pricing?.time_price || 0),
+              fast_delivery_charge: Number(formData.delivery_distance_pricing?.fast_delivery_charge || 0),
             }
           : {
               enabled: false,
@@ -636,6 +640,7 @@ const VehicleType = ({ mode: propMode }) => {
               distance_price: 0,
               free_time: 0,
               time_price: 0,
+              fast_delivery_charge: 0,
             },
         service_tax: showsDeliveryCategorySelector ? Number(formData.service_tax || 0) : 0,
         admin_commission_type_from_driver: Number(formData.admin_commission_type_from_driver || 1),
@@ -1241,6 +1246,25 @@ const VehicleType = ({ mode: propMode }) => {
                   </p>
                 </div>
 
+                <div>
+                  <label className={labelClass}>Fast Delivery Charge</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={formData.delivery_distance_pricing?.fast_delivery_charge ?? ''}
+                    onChange={(e) => updateForm('delivery_distance_pricing', {
+                      ...formData.delivery_distance_pricing,
+                      fast_delivery_charge: e.target.value,
+                    })}
+                    className={inputClass}
+                    placeholder="40"
+                    disabled={!formData.delivery_distance_pricing?.enabled}
+                  />
+                  <p className="mt-2 text-[11px] font-medium text-slate-400">
+                    Flat extra added to the fare when the customer picks Fast Delivery.
+                  </p>
+                </div>
+
               </div>
 
               <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
@@ -1263,30 +1287,6 @@ const VehicleType = ({ mode: propMode }) => {
                     min="0"
                     value={formData.admin_commission_from_driver}
                     onChange={(e) => updateForm('admin_commission_from_driver', clampNonNegativeInput(e.target.value))}
-                    className={inputClass}
-                    placeholder="0"
-                  />
-                </div>
-
-                <div>
-                  <label className={labelClass}>Admin Commission Type From Owner</label>
-                  <select
-                    value={formData.admin_commission_type_for_owner}
-                    onChange={(e) => updateForm('admin_commission_type_for_owner', e.target.value)}
-                    className={inputClass}
-                  >
-                    <option value="1">Percentage</option>
-                    <option value="2">Fixed</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className={labelClass}>Admin Commission From Owner</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={formData.admin_commission_for_owner}
-                    onChange={(e) => updateForm('admin_commission_for_owner', clampNonNegativeInput(e.target.value))}
                     className={inputClass}
                     placeholder="0"
                   />

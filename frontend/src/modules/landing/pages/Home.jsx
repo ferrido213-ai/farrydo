@@ -7,6 +7,7 @@ import useScrollFx from '../hooks/useScrollFx';
 import useMagnetic from '../hooks/useMagnetic';
 import useTilt from '../hooks/useTilt';
 import splitChars from '../hooks/splitChars';
+import { useLandingLanguage } from '../landingLanguage';
 import { onIntro } from '../hooks/introGate';
 import {
   MapPin, Users, ArrowRight, ShieldCheck, Navigation,
@@ -154,6 +155,7 @@ const fallbackVehicles = [
   const { services, valueProps, drivers, partners, launchCities, contact, brand, hero } = useLanding();
   // The app's own module list is the source of truth for what Ferrido sells;
   // the CMS list is only a fallback for when it cannot be reached.
+  const { lang, ready, t } = useLandingLanguage();
   const appModules = useAppModules();
   const serviceCards = appModules.length ? appModules : services;
   const { vehicles } = useVehicleTypes(fallbackVehicles);
@@ -182,10 +184,10 @@ const fallbackVehicles = [
 
             {/* Split per word so each keeps its own clipping mask and rise-in
                 animation; the copy itself comes from the CMS. */}
-            <h1 className="hero-title">
+            <h1 className="hero-title" key={ready ? lang : 'en'}>
               {[hero.titleLine1, hero.titleLine2].map((line, lineIndex) => (
                 <span className="hero-line" key={lineIndex}>
-                  {String(line || '').split(/\s+/).filter(Boolean).map((word, wordIndex, words) => (
+                  {t(line || '').split(/\s+/).filter(Boolean).map((word, wordIndex, words) => (
                     <span key={wordIndex}>
                       <span className={lineIndex === 1 ? 'hero-word accent' : 'hero-word'}>{word}</span>
                       {wordIndex < words.length - 1 ? ' ' : null}

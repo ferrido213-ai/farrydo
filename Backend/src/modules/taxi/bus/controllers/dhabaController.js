@@ -39,7 +39,7 @@ export const loginDhaba = async (req, res) => {
     throw new ApiError(401, 'Incorrect phone or password');
   }
   if (dhaba.active === false) {
-    throw new ApiError(403, 'This dhaba account has been deactivated. Contact ZI Bus support.');
+    throw new ApiError(403, 'This dhaba account has been deactivated. Contact Ferrido Bus support.');
   }
 
   dhaba.lastLoginAt = new Date();

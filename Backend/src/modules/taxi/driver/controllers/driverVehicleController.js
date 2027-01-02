@@ -9,7 +9,7 @@ import { syncActiveVehicleToDriver } from "../services/vehicleSyncService.js";
 
 const genericVehicleType = (vehicle = {}) => {
   const value = String(vehicle.icon_types || vehicle.name || "").toLowerCase();
-  if (value.includes("bike")) return "bike";
+  if (value.includes("bike") || value.includes("scooty")) return "bike";
   if (value.includes("auto")) return "auto";
   return "car";
 };

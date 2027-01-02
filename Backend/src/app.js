@@ -1,3 +1,4 @@
+import compression from 'compression';
 import cors from 'cors';
 import express from 'express';
 import morgan from 'morgan';
@@ -17,6 +18,9 @@ app.use(
     allowedHeaders: ['Content-Type', 'Authorization'],
   })
 );
+  // gzip JSON responses — ride history, driver/heatmap lists etc. are large and
+  // go to mobile clients. Cheap CPU, large bandwidth win on mobile networks.
+  app.use(compression());
   app.use(express.json({ limit: '25mb' }));
   app.use(express.urlencoded({ extended: true })); 
   app.use(morgan(env.nodeEnv === 'production' ? 'combined' : 'dev'));

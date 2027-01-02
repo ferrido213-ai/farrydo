@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Menu, X, PhoneCall, Car, ChevronRight } from 'lucide-react';
 import { scrollToTop } from '../hooks/useSmoothScroll';
 import { useLanding } from '../landingContentContext';
+import { LanguageSwitcher } from '../landingLanguage';
 
 const Navbar = ({ activeTab, setActiveTab, openBookingModal }) => {
   const { brand } = useLanding();
@@ -59,6 +60,7 @@ const Navbar = ({ activeTab, setActiveTab, openBookingModal }) => {
 
         {/* Action Button */}
         <div className="navbar-actions">
+          <LanguageSwitcher />
           <button 
             className="btn btn-teal nav-book-btn"
             onClick={openBookingModal}
@@ -190,6 +192,7 @@ const Navbar = ({ activeTab, setActiveTab, openBookingModal }) => {
             cursor: pointer;
             padding: 8px 4px;
             position: relative;
+            white-space: nowrap;
             transition: all 0.2s ease;
           }
 
@@ -219,7 +222,33 @@ const Navbar = ({ activeTab, setActiveTab, openBookingModal }) => {
             gap: 16px;
           }
 
+          .lang-switch {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: #001B49;
+            border: 1px solid #E4E8EF;
+            border-radius: 9999px;
+            padding: 7px 10px;
+            background: #FFFFFF;
+          }
+
+          .lang-switch select {
+            border: none;
+            background: transparent;
+            color: inherit;
+            font-size: 13.5px;
+            font-weight: 500;
+            cursor: pointer;
+            padding: 0;
+          }
+
+          .lang-switch:focus-within {
+            border-color: #FF7000;
+          }
+
           .nav-book-btn {
+            white-space: nowrap;
             padding: 10px 22px;
             font-size: 14.5px;
           }

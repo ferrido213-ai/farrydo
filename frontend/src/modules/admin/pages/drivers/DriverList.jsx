@@ -73,6 +73,7 @@ const DriverList = ({ mode = 'approved' }) => {
           onlineSelfieImage: d.online_selfie_image || '',
           onlineSelfieCapturedAt: d.online_selfie_captured_at || null,
           registeredAt: d.createdAt || null,
+          walletBalance: Number(d.wallet_balance ?? d.wallet?.balance ?? 0),
           status: mode === 'active' ? 'Online' : (d.approve ? 'Approved' : (d.status || 'Approved')),
         }));
         setDrivers(approved);
@@ -393,11 +394,11 @@ const DriverList = ({ mode = 'approved' }) => {
                     <td className="px-3 py-1.5 text-right">
                       <button
                         onClick={() => navigate(`/admin/drivers/${driver.id}?tab=Payment History`)}
-                        className="inline-flex items-center gap-1 font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded text-[11px] transition-colors"
+                        className={`inline-flex items-center gap-1 font-semibold border px-2 py-0.5 rounded text-[11px] transition-colors ${driver.walletBalance < 0 ? 'text-rose-700 bg-rose-50 hover:bg-rose-100 border-rose-200' : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200'}`}
                         title="Manage Driver Wallet"
                       >
-                        <Wallet size={11} className="text-emerald-600" />
-                        ₹{Number(driver.wallet_balance ?? driver.wallet?.balance ?? 0).toFixed(2)}
+                        <Wallet size={11} />
+                        {driver.walletBalance < 0 ? '-' : ''}₹{Math.abs(driver.walletBalance).toFixed(2)}
                       </button>
                     </td>
                     <td className="px-3 py-1.5 text-right">

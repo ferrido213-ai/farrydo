@@ -1,5 +1,5 @@
 import { DriverSubscription } from '../models/DriverSubscription.js';
-import { getActiveDriverSubscription } from './driverSubscriptionService.js';
+import { getActiveDriverSubscription, resolveDriverSubscriptionSettings } from './driverSubscriptionService.js';
 import { syncDriverWalletBlockedFlag } from './walletService.js';
 import { sendPushNotificationToEntities } from '../../services/pushNotificationService.js';
 
@@ -33,6 +33,12 @@ export const sweepExpiredDriverSubscriptions = async () => {
     .limit(BATCH_SIZE)
     .lean();
 
+  if (expired.length === 0) return;
+
+  // Whether rides stop without a pass, or carry on with the usual commission.
+  const settings = await resolveDriverSubscriptionSettings();
+  const passNeeded = settings.mode === 'subscription_only' || (settings.mode === 'both' && settings.onExpiry === 'block');
+
   for (const row of expired) {
     const claim = await DriverSubscription.updateOne(
       { _id: row._id, expiryNotifiedAt: null },
@@ -50,7 +56,9 @@ export const sweepExpiredDriverSubscriptions = async () => {
       await sendPushNotificationToEntities({
         driverIds: [String(row.driverId)],
         title: 'Your subscription has ended',
-        body: 'Activate your Daily Subscription to keep receiving ride requests.',
+        body: passNeeded
+          ? 'Activate your Daily Subscription to keep receiving ride requests.'
+          : 'You can keep taking rides. The usual commission now applies to each trip.',
         data: { type: 'subscription_expired' },
       });
     } catch (error) {

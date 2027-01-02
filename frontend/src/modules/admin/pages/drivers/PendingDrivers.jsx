@@ -113,6 +113,9 @@ const PendingDrivers = () => {
       }
     } catch (err) {
       alert(err?.message || `Network error during ${action}`);
+      if (action === 'approve' && String(err?.message || '').startsWith('Verify documents first')) {
+        navigate(`/admin/drivers/${driverId}?tab=Documents`, { state: { from: '/admin/drivers/pending' } });
+      }
       if (action === 'password') setPasswordModal(prev => ({ ...prev, isSubmitting: false }));
     } finally {
       closeMenu();

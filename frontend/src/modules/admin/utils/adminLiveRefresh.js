@@ -28,6 +28,7 @@ export const ADMIN_TOPICS = {
   support: 'support',
   rentals: 'rentals',
   stores: 'stores',
+  rewards: 'rewards',
 };
 
 export const notifyAdminDataChanged = (topic = '*') => {

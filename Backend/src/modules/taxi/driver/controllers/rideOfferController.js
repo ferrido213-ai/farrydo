@@ -1,9 +1,11 @@
 import { asyncHandler } from '../../../../utils/asyncHandler.js';
 import { Ride } from '../../user/models/Ride.js';
 import { Vehicle } from '../../admin/models/Vehicle.js';
+import { Driver } from '../models/Driver.js';
 import { RIDE_STATUS } from '../../constants/index.js';
 import { resolveTransportDispatchConfig } from '../../services/transportSettingsService.js';
 import { serializeTollCharges } from '../../services/rideService.js';
+import { markDriverRejectedFromDispatch } from '../../services/dispatchService.js';
 
 /**
  * Offers this driver was dispatched but has not answered yet.
@@ -21,12 +23,38 @@ const ok = (res, data, extra = {}) => res.json({ success: true, data, ...extra }
 
 const asIdSet = (values = []) => new Set((values || []).map((value) => String(value)));
 
+/// Straight-line metres between two GeoJSON [lng, lat] pairs, or null when
+/// either is missing/invalid. A local copy of the dispatch service's helper so
+/// a replayed offer shows the same "x km away" pickup line as the live socket
+/// one, without this controller depending on that large service module.
+const distanceBetweenCoordsMeters = (from, to) => {
+  if (!Array.isArray(from) || !Array.isArray(to) || from.length < 2 || to.length < 2) {
+    return null;
+  }
+  const [fromLng, fromLat] = from.map(Number);
+  const [toLng, toLat] = to.map(Number);
+  if ([fromLng, fromLat, toLng, toLat].some((value) => !Number.isFinite(value))) {
+    return null;
+  }
+  const EARTH_RADIUS_M = 6371000;
+  const toRadians = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRadians(toLat - fromLat);
+  const dLng = toRadians(toLng - fromLng);
+  const a = Math.sin(dLat / 2) ** 2
+    + Math.cos(toRadians(fromLat)) * Math.cos(toRadians(toLat)) * Math.sin(dLng / 2) ** 2;
+  return EARTH_RADIUS_M * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+};
+
 export const getPendingRideOffers = asyncHandler(async (req, res) => {
   const driverId = String(req.auth.sub);
-  const [dispatchConfig, biddingDispatchConfig] = await Promise.all([
+  const [dispatchConfig, biddingDispatchConfig, driverDoc] = await Promise.all([
     resolveTransportDispatchConfig(),
     resolveTransportDispatchConfig({ bidding: true }),
+    // This driver's last known position, to fill the same per-driver pickup
+    // distance the live socket offer carries. lean + single field; null-safe.
+    Driver.findById(driverId).select('location').lean(),
   ]);
+  const driverCoords = driverDoc?.location?.coordinates;
 
   // An offer is only worth replaying while its dispatch is still plausibly
   // live. Beyond the whole search window the ride is either taken or about to
@@ -104,6 +132,10 @@ export const getPendingRideOffers = asyncHandler(async (req, res) => {
         scheduledAt: ride.scheduledAt || null,
         estimatedDistanceMeters: ride.estimatedDistanceMeters || 0,
         estimatedDurationMinutes: ride.estimatedDurationMinutes || 0,
+        pickupDistanceMeters: distanceBetweenCoordsMeters(
+          driverCoords,
+          ride.pickupLocation?.coordinates,
+        ),
         vehicleTypeId: ride.vehicleTypeId ? String(ride.vehicleTypeId) : null,
         vehicleTypeIds: (ride.dispatchVehicleTypeIds || []).map(String),
         vehicleLabel: vehicleNameById.get(String(ride.vehicleTypeId || '')) || '',
@@ -129,4 +161,24 @@ export const getPendingRideOffers = asyncHandler(async (req, res) => {
 
   // Keyed `offers` to match what the driver app reads.
   ok(res, { offers });
+});
+
+/// Declines an offer from the native lock-screen card, which has no socket to
+/// send `rejectRide` on. An offer that has already closed is not an error:
+/// there is nothing left to decline.
+export const rejectRideOffer = asyncHandler(async (req, res) => {
+  const { rideId } = req.params;
+  const driverId = String(req.auth.sub);
+
+  const offered = /^[0-9a-f]{24}$/i.test(rideId) && await Ride.exists({
+    _id: rideId,
+    status: RIDE_STATUS.SEARCHING,
+    'dispatchTracking.notifiedDriverIds': driverId,
+  });
+
+  if (offered) {
+    await markDriverRejectedFromDispatch(rideId, driverId);
+  }
+
+  ok(res, { rideId, rejected: Boolean(offered) });
 });

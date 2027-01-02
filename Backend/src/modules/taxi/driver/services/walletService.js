@@ -5,10 +5,15 @@ import { invalidateCachedValue } from '../../../../utils/cache.js';
 import { SetPrice } from '../../admin/models/SetPrice.js';
 import { Vehicle } from '../../admin/models/Vehicle.js';
 import { Driver } from '../models/Driver.js';
+import { Owner } from '../../admin/models/Owner.js';
 import { WalletTransaction } from '../models/WalletTransaction.js';
 import { Ride } from '../../user/models/Ride.js';
 import { DriverSubscription } from '../models/DriverSubscription.js';
 import { getWalletSettings } from '../../services/appSettingsService.js';
+import { bonusForTopUp, getTopUpBonusConfig } from '../../services/topUpBonusService.js';
+import { getJoiningBonusConfig } from '../../services/joiningBonusService.js';
+import { emitToDriver } from '../../services/dispatchService.js';
+import { sendPushNotificationToEntities } from '../../services/pushNotificationService.js';
 import {
   getActiveDriverSubscription,
   getDriverVehicleClasses,
@@ -122,6 +127,28 @@ const resolveCommissionConfigForRide = async (ride, session) => {
     source: 'env_fallback',
     type: 1,
     value: Number(env.driverWallet.commissionPercent || 0),
+  };
+};
+
+/**
+ * The rate an admin set on the owner of this ride's driver, or null when the
+ * driver has no owner or that owner has no rate of their own. It replaces the
+ * driver commission, so a ride is never charged twice.
+ */
+const resolveOwnerCommissionConfig = async (ride, session) => {
+  const driver = await Driver.findById(ride.driverId).select('owner_id').session(session).lean();
+  if (!driver?.owner_id) return null;
+
+  const owner = await Owner.findById(driver.owner_id)
+    .select('commission_type commission_value')
+    .session(session)
+    .lean();
+  if (!owner || owner.commission_value === null || owner.commission_value === undefined) return null;
+
+  return {
+    source: 'owner',
+    type: Number(owner.commission_type ?? 1),
+    value: Number(owner.commission_value),
   };
 };
 
@@ -255,6 +282,7 @@ export const applyDriverWalletAdjustment = async ({
   description = '',
   metadata = {},
   session = null,
+  withdrawalRequestId = null,
 }) => {
   const normalizedAmount = normalizeAmount(amount);
 
@@ -276,17 +304,46 @@ export const applyDriverWalletAdjustment = async ({
   const isBlockedAfter =
     !before.rules.isWalletEnabled || (balanceAfter < before.minimumBalanceForOrders && !covered);
 
-  const updatedDriver = await Driver.findByIdAndUpdate(
-    driverId,
+  // A wallet that falls past the debt the admin allows takes an online driver
+  // offline automatically. A driver without a pass works on commission, and the
+  // commission on cash rides is owed from the wallet, so a negative "minimum
+  // balance to get orders" is how far into debt they may go; with a minimum of
+  // zero or more the line stays at zero. A driver whose pass waives the minimum
+  // is not taken offline for their balance, matching goOnline.
+  // Fleet (owner-linked) drivers run off the owner's wallet, so they're excluded.
+  const lowestAllowedBalance = Math.min(0, before.minimumBalanceForOrders);
+  const forceDriverOffline =
+    balanceAfter < lowestAllowedBalance && !covered && driver.isOnline && !driver.owner_id;
+
+  // A withdrawal is debited at most once, and only while the balance still
+  // covers it. Both are checked by the update itself, because the database runs
+  // without transactions and two approvals can arrive together.
+  const paidRequestId = withdrawalRequestId ? String(withdrawalRequestId) : null;
+  const updatedDriver = await Driver.findOneAndUpdate(
+    paidRequestId
+      ? {
+          _id: driverId,
+          paidWithdrawalRequestIds: { $ne: paidRequestId },
+          'wallet.balance': { $gte: -normalizedAmount },
+        }
+      : { _id: driverId },
     {
       $inc: { 'wallet.balance': normalizedAmount },
+      ...(paidRequestId
+        ? { $push: { paidWithdrawalRequestIds: { $each: [paidRequestId], $slice: -200 } } }
+        : {}),
       $set: {
         'wallet.cashLimit': before.cashLimit,
         'wallet.isBlocked': isBlockedAfter,
+        ...(forceDriverOffline ? { isOnline: false } : {}),
       },
     },
     { returnDocument: 'after', session },
   );
+
+  if (paidRequestId && !updatedDriver) {
+    throw new ApiError(409, 'This withdrawal was already paid or the wallet balance changed. Refresh and check again.');
+  }
 
   const [transaction] = await WalletTransaction.create(
     [
@@ -306,6 +363,30 @@ export const applyDriverWalletAdjustment = async ({
     { session },
   );
 
+  if (forceDriverOffline) {
+    const offlineReason = lowestAllowedBalance < 0
+      ? `your wallet balance is below the allowed limit of -\u20B9${Math.abs(lowestAllowedBalance)}`
+      : 'your wallet balance is negative';
+    // Flip the toggle in an app that's open right now; the push below covers a
+    // backgrounded app and also carries the reason the driver just went offline.
+    try {
+      emitToDriver(String(driverId), 'forceOffline', {
+        reason: 'wallet_negative',
+        balance: balanceAfter,
+        message: `You have been taken offline because ${offlineReason}. Add money to your wallet to go back online.`,
+      });
+    } catch (error) {
+      console.error('Failed to emit forceOffline on negative wallet', error);
+    }
+    sendPushNotificationToEntities({
+      driverIds: [String(driverId)],
+      title: 'You are now offline',
+      body: `${offlineReason.charAt(0).toUpperCase()}${offlineReason.slice(1)}. Add money to your wallet to go back online.`,
+    }).catch((error) => {
+      console.error('Failed to send negative-wallet offline push', error);
+    });
+  }
+
   return {
     driver: updatedDriver,
     wallet: await serializeDriverWallet(updatedDriver),
@@ -323,15 +404,16 @@ export const applyDriverWalletAdjustment = async ({
  *
  * Returns null when there was nothing to do, so callers can stay quiet.
  */
-// Fixed on purpose, not an admin setting. A driver on several classes gets the
+// The amounts come from Wallet Settings. A driver on several classes gets the
 // richest of them; anything unrecognised falls back to DRIVER_JOINING_BONUS.
-const JOINING_BONUS_BY_CLASS = { bike: 100, auto: 100, car: 150 };
-
 const resolveJoiningBonus = async (driverId) => {
+  const { enabled, amounts: amountByClass } = await getJoiningBonusConfig();
+  if (!enabled) return { amount: 0, classes: [] };
+
   const driver = await Driver.findById(driverId).lean();
   const classes = driver ? await getDriverVehicleClasses(driver) : [];
   const amounts = classes
-    .map((vehicleClass) => JOINING_BONUS_BY_CLASS[vehicleClass])
+    .map((vehicleClass) => amountByClass[vehicleClass])
     .filter((value) => Number.isFinite(value));
 
   if (amounts.length > 0) {
@@ -379,6 +461,11 @@ export const syncAllDriverWalletBlockedFlags = async () => {
 };
 
 export const grantDriverJoiningBonus = async ({ driverId, grantedBy = null }) => {
+  // With the top-up bonus on, drivers earn their welcome money by topping up.
+  if ((await getTopUpBonusConfig('driver')).enabled) {
+    return null;
+  }
+
   const { amount: bonusAmount, classes: bonusClasses } = await resolveJoiningBonus(driverId);
   const amount = normalizeAmount(bonusAmount);
 
@@ -411,8 +498,52 @@ export const grantDriverJoiningBonus = async ({ driverId, grantedBy = null }) =>
   }
 };
 
+/**
+ * Credits the bonus for a paid top-up, or returns null when none is due.
+ *
+ * The updateOne is the claim, as in grantDriverJoiningBonus: it matches once per
+ * payment (and once per driver when the bonus is first-top-up only), so a
+ * callback and an in-app verify arriving together still pay once. A driver who
+ * already had the old approval bonus does not get a welcome bonus again.
+ */
+const grantDriverTopUpBonus = async ({ driverId, amount, paymentId }) => {
+  const config = await getTopUpBonusConfig('driver');
+  const bonus = bonusForTopUp(config, amount);
+  if (!bonus || !paymentId) return null;
+
+  const claim = await Driver.updateOne(
+    {
+      _id: driverId,
+      topUpBonusPaymentIds: { $ne: paymentId },
+      ...(config.firstOnly ? { topUpBonusGrantedAt: null, joiningBonusGrantedAt: null } : {}),
+    },
+    {
+      $set: { topUpBonusGrantedAt: new Date() },
+      $push: { topUpBonusPaymentIds: { $each: [paymentId], $slice: -50 } },
+    },
+  );
+  if (!claim.modifiedCount) return null;
+
+  try {
+    return await applyDriverWalletAdjustment({
+      driverId,
+      amount: bonus,
+      type: 'adjustment',
+      description: `Bonus on \u20B9${amount} top-up`,
+      metadata: { reason: 'driver_topup_bonus', topUpAmount: amount, bonusForPaymentId: paymentId },
+    });
+  } catch (error) {
+    await Driver.updateOne(
+      { _id: driverId },
+      { $pull: { topUpBonusPaymentIds: paymentId }, ...(config.firstOnly ? { $set: { topUpBonusGrantedAt: null } } : {}) },
+    ).catch(() => null);
+    throw error;
+  }
+};
+
 export const topUpDriverWallet = async ({ driverId, amount, metadata = {} }) => {
   const session = await mongoose.startSession();
+  let toppedUp = null;
 
   try {
     session.startTransaction();
@@ -442,13 +573,28 @@ export const topUpDriverWallet = async ({ driverId, amount, metadata = {} }) => 
     });
 
     await session.commitTransaction();
-    return result;
+    toppedUp = result;
   } catch (error) {
     await session.abortTransaction();
     throw error;
   } finally {
     session.endSession();
   }
+
+  // Only a gateway-verified payment carries a payment id. Runs after the commit,
+  // because a bonus problem must never undo money the driver has paid.
+  const bonusResult = await grantDriverTopUpBonus({
+    driverId,
+    amount: Math.abs(normalizeAmount(amount)),
+    paymentId: String(metadata.providerPaymentId || '').trim(),
+  }).catch((error) => {
+    console.error('Driver top-up bonus failed', driverId, error.message);
+    return null;
+  });
+
+  return bonusResult
+    ? { ...toppedUp, driver: bonusResult.driver, wallet: bonusResult.wallet, bonusTransaction: bonusResult.transaction }
+    : toppedUp;
 };
 
 export const settleCompletedRideWallet = async ({ rideId }) => {
@@ -472,7 +618,8 @@ export const settleCompletedRideWallet = async ({ rideId }) => {
     // Tolls in the fare are the driver's: they paid them at the plaza, so no
     // commission is taken on them.
     const tolls = Math.min(Math.max(0, Number(ride.tollCharges?.total) || 0), fare);
-    const commissionConfig = await resolveCommissionConfigForRide(ride, session);
+    const commissionConfig = (await resolveOwnerCommissionConfig(ride, session))
+      || (await resolveCommissionConfigForRide(ride, session));
     const tripCommission = computeCommissionAmount({
       fare: Math.round((fare - tolls) * 100) / 100,
       type: commissionConfig.type,

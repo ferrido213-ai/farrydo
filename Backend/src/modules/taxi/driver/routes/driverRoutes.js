@@ -6,7 +6,7 @@ import {
 } from "../controllers/driverSubscriptionController.js";
 import { asyncHandler } from "../../../../utils/asyncHandler.js";
 import { authenticate } from "../../middlewares/authMiddleware.js";
-import { getPendingRideOffers } from "../controllers/rideOfferController.js";
+import { getPendingRideOffers, rejectRideOffer } from "../controllers/rideOfferController.js";
 import {
   loginRateLimit,
   otpSendRateLimit,
@@ -180,6 +180,11 @@ driverRouter.get(
   "/ride-offers",
   authenticate(["driver"]),
   asyncHandler(getPendingRideOffers),
+);
+driverRouter.post(
+  "/ride-offers/:rideId/reject",
+  authenticate(["driver"]),
+  rejectRideOffer,
 );
 driverRouter.get(
   "/me",

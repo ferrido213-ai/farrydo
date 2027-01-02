@@ -50,6 +50,7 @@ const fromSetPrice = (row, source) => ({
   serviceTaxPercentage: nonNegative(row.service_tax),
   waitingChargePerMinute: nonNegative(row.waiting_charge),
   freeWaitingMinutes: nonNegative(row.free_waiting_before),
+  extraPickupFee: nonNegative(row.extra_pickup_fee),
 });
 
 /// The vehicle's own delivery pricing, in the same shape as a zone tariff.
@@ -68,6 +69,7 @@ export const vehicleDeliveryTariff = (vehicle = {}) => {
     serviceTaxPercentage: nonNegative(vehicle?.service_tax),
     waitingChargePerMinute: nonNegative(pricing.time_price),
     freeWaitingMinutes: nonNegative(pricing.free_time),
+    extraPickupFee: nonNegative(pricing.extra_pickup_fee),
   };
 };
 
@@ -97,7 +99,7 @@ export const resolveDeliveryTariff = async ({ vehicle, zone = null } = {}) => {
     status: 'active',
     $or: scopes,
   })
-    .select('zone_id service_location_id transport_type base_price base_distance price_per_distance service_tax waiting_charge free_waiting_before')
+    .select('zone_id service_location_id transport_type base_price base_distance price_per_distance service_tax waiting_charge free_waiting_before extra_pickup_fee')
     .sort({ updatedAt: -1, createdAt: -1 })
     .lean();
 

@@ -33,7 +33,7 @@ const DhabaLogin = () => {
             <UtensilsCrossed size={20} />
           </div>
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-orange-500">ZI Bus</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-orange-500">Ferrido Bus</p>
             <h1 className="text-xl font-black text-slate-900">Dhaba Partner Login</h1>
           </div>
         </div>
@@ -74,7 +74,7 @@ const DhabaLogin = () => {
           {busy ? <Loader2 size={16} className="animate-spin" /> : null} Sign in
         </button>
         <p className="text-center text-[11px] font-semibold text-slate-400">
-          Accounts are created by the ZI Bus team. Contact support to join.
+          Accounts are created by the Ferrido Bus team. Contact support to join.
         </p>
       </form>
     </div>

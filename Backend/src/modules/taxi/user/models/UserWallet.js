@@ -64,6 +64,25 @@ const userWalletSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    // Ring-fenced inside `balance`: it can pay for rides but can never be
+    // withdrawn/transferred. Always clamp on read:
+    //   lockedCashback = clamp(0, min(cashbackBalance, balance))
+    //   withdrawable   = balance - lockedCashback
+    cashbackBalance: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    // Claims for the bonus on a paid top-up; see creditUserTopUpBonus.
+    topUpBonusGrantedAt: {
+      type: Date,
+      default: null,
+    },
+    topUpBonusPaymentIds: {
+      type: [String],
+      default: undefined,
+      select: false,
+    },
     transactions: {
       type: [walletTransactionSchema],
       default: [],

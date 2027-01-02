@@ -1,7 +1,9 @@
 import mongoose from 'mongoose';
 import { randomBytes } from 'node:crypto';
 import { ApiError } from '../../../../utils/ApiError.js';
-import { uploadDataUrl } from '../../../../utils/fileUpload.js';
+import { sanitizeTopUpBonusSettings } from '../../services/topUpBonusService.js';
+import { sanitizeJoiningBonusSettings } from '../../services/joiningBonusService.js';
+import { storeInlineImages, uploadDataUrl } from '../../../../utils/fileUpload.js';
 import { env } from '../../../../config/env.js';
 import { createDefaultAdminState } from '../data/defaultAdminState.js';
 import { Admin } from '../models/Admin.js';
@@ -36,7 +38,7 @@ import { PoolingBooking } from '../models/PoolingBooking.js';
 import { PoolingVehicle } from '../models/PoolingVehicle.js';
 import { WebsiteEnquiry } from '../models/WebsiteEnquiry.js';
 import { SetPrice } from '../models/SetPrice.js';
-import { describeRidePayment } from '../../services/paymentLedgerService.js';
+import { describeRidePayment, listRecentPayments } from '../../services/paymentLedgerService.js';
 import { ServiceLocation } from '../models/ServiceLocation.js';
 import { ServiceCenterStaff } from '../models/ServiceCenterStaff.js';
 import { ServiceStore } from '../models/ServiceStore.js';
@@ -67,7 +69,6 @@ import { grantDriverJoiningBonus,
   serializeDriverWallet,
   syncAllDriverWalletBlockedFlags,
 } from '../../driver/services/walletService.js';
-import { purchaseDriverSubscriptionFromJoiningBonus } from '../../driver/services/driverSubscriptionService.js';
 import { notifyDriver } from '../../driver/services/driverNotificationService.js';
 import { RIDE_LIVE_STATUS, RIDE_STATUS, VEHICLE_TYPES } from '../../constants/index.js';
 import {
@@ -600,6 +601,7 @@ const normalizeDeliveryCategory = (value = '') => {
   const normalized = String(value || '').trim().toLowerCase();
   if (normalized === 'trucks') return 'trucks';
   if (normalized === '2wheeler' || normalized === '2_wheeler' || normalized === 'two_wheeler') return '2wheeler';
+  if (normalized === 'auto') return 'auto';
   if (normalized === 'movers' || normalized === 'packers_movers' || normalized === 'packers-and-movers') return 'movers';
   return '';
 };
@@ -2556,6 +2558,23 @@ const serializeServiceLocationSnapshot = (serviceLocation, fallback = null) => {
   };
 };
 
+// Blank means "no rate of their own": the driver commission in Set Price applies.
+const normalizeOwnerCommission = (payload) => {
+  const type = Number(payload.commission_type) === 2 ? 2 : 1;
+  const raw = payload.commission_value;
+  if (raw === undefined || raw === null || String(raw).trim() === '') {
+    return { commission_type: type, commission_value: null };
+  }
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 0) {
+    throw new ApiError(400, 'Commission must be 0 or more');
+  }
+  if (type === 1 && value > 100) {
+    throw new ApiError(400, 'Commission cannot be more than 100%');
+  }
+  return { commission_type: type, commission_value: value };
+};
+
 const serializeOwner = (owner) => {
   const area = serializeServiceLocationSnapshot(owner.service_location_id, owner.area_snapshot);
   const mobile = owner.mobile || '';
@@ -2584,6 +2603,8 @@ const serializeOwner = (owner) => {
     city: owner.city ?? null,
     expiry_date: owner.expiry_date ?? null,
     no_of_vehicles: Number(owner.no_of_vehicles || 0),
+    commission_type: Number(owner.commission_type ?? 1),
+    commission_value: owner.commission_value ?? null,
     tax_number: owner.tax_number ?? null,
     bank_name: owner.bank_name ?? null,
     ifsc: owner.ifsc ?? null,
@@ -2992,291 +3013,12 @@ const syncSettingRows = (rows, payload) =>
     };
   });
 
-const DEFAULT_ADMIN_EMAIL = 'admin@gmail.com';
-const DEFAULT_ADMIN_PASSWORD = '12345';
 const BCRYPT_HASH_PATTERN = /^\$2[aby]\$\d{2}\$/;
 
-const syncDefaultAdminRecord = async () => {
-  const now = new Date();
-  const existingAdmin = await Admin.findOne({ email: DEFAULT_ADMIN_EMAIL }).select('+password');
-  const nextPassword =
-    !existingAdmin || !BCRYPT_HASH_PATTERN.test(existingAdmin.password || '')
-      ? await hashPassword(DEFAULT_ADMIN_PASSWORD)
-      : undefined;
-
-  await Admin.collection.updateOne(
-    { email: DEFAULT_ADMIN_EMAIL },
-    {
-      $set: {
-        name: 'Super Admin',
-        email: DEFAULT_ADMIN_EMAIL,
-        phone: '9999999999',
-        role: 'superadmin',
-        admin_type: 'superadmin',
-        permissions: ['*'],
-        active: true,
-        status: 'active',
-        ...(nextPassword ? { password: nextPassword } : {}),
-        updatedAt: now,
-      },
-      $setOnInsert: {
-        createdAt: now,
-      },
-    },
-    { upsert: true },
-  );
-};
-
-const LEGACY_OWNER_SERVICE_LOCATION = {
-  legacy_id: '53027f5a-dad1-47fa-8417-b958dd520821',
-  company_key: null,
-  name: 'India',
-  service_location_name: 'India',
-  translation_dataset: '{"en":{"locale":"en","name":"India"}}',
-  currency_name: 'Indian rupee',
-  currency_code: 'INR',
-  currency_symbol: '₹',
-  currency_pointer: 'ltr',
-  timezone: 'Asia/Kolkata',
-  country: 102,
-  active: true,
-  status: 'active',
-  createdAt: new Date('2026-02-02T11:57:30.000Z'),
-  updatedAt: new Date('2026-02-02T11:57:30.000Z'),
-};
-
-const LEGACY_OWNER_ROLE = {
-  id: 3,
-  slug: 'owner',
-  name: 'Normal Owner',
-  description: 'Normal Owner with standard access',
-  all: 0,
-  locked: 1,
-  created_by: 1,
-  created_at: '2026-02-02T11:36:54.000000Z',
-  updated_at: '2026-02-07T15:55:24.000000Z',
-};
-
-const buildLegacyOwnerSeeds = (serviceLocationId) => [
-  {
-    legacy_id: '08e4823f-33df-480b-8419-91e8f49aa204',
-    user_id: 55,
-    transport_type: 'taxi',
-    service_location_id: serviceLocationId,
-    legacy_service_location_id: LEGACY_OWNER_SERVICE_LOCATION.legacy_id,
-    company_name: 'Taxi',
-    owner_name: null,
-    name: 'Demo owner',
-    surname: null,
-    email: 'owner@gmail.com',
-    password: '$2y$10$5P1q/uu.og/yMK1y5fHstuHPW1u7rD5x0CoGGvDoSW6Okjv1v/B0m',
-    mobile: '7470311227',
-    phone: null,
-    address: null,
-    postal_code: null,
-    city: null,
-    expiry_date: null,
-    no_of_vehicles: 0,
-    tax_number: null,
-    bank_name: null,
-    ifsc: null,
-    account_no: null,
-    iban: null,
-    bic: null,
-    active: true,
-    approve: true,
-    status: 'approved',
-    createdAt: new Date('2026-03-20T07:42:58.000Z'),
-    updatedAt: new Date('2026-04-09T07:47:17.000Z'),
-    area_snapshot: LEGACY_OWNER_SERVICE_LOCATION,
-    user_snapshot: {
-      id: 55,
-      name: 'Demo owner',
-      company_key: null,
-      username: null,
-      map_type: null,
-      email: 'owner@gmail.com',
-      mobile: '7470311227',
-      ride_otp: null,
-      gender: null,
-      profile_picture: 'https://zyder.co.in/assets/images/Male_default_image.png',
-      stripe_customer_id: null,
-      is_deleted_at: null,
-      country: 102,
-      timezone: null,
-      active: 1,
-      email_confirmed: 0,
-      mobile_confirmed: 0,
-      fcm_token: null,
-      apn_token: null,
-      refferal_code: null,
-      referred_by: null,
-      rating: 0,
-      lang: null,
-      zone_id: null,
-      current_lat: null,
-      current_lng: null,
-      rating_total: 0,
-      no_of_ratings: 0,
-      login_by: null,
-      last_known_ip: null,
-      last_login_at: null,
-      social_provider: null,
-      is_bid_app: 0,
-      social_nickname: null,
-      social_id: null,
-      social_token: null,
-      social_token_secret: null,
-      social_refresh_token: null,
-      social_expires_in: null,
-      social_avatar: null,
-      social_avatar_original: null,
-      created_at: '2026-03-20T07:42:58.000000Z',
-      updated_at: '2026-04-09T07:47:17.000000Z',
-      authorization_code: null,
-      deleted_at: null,
-      service_location_id: null,
-      country_name: 'India',
-      mobile_number: '+917470311227',
-      role_name: 'owner',
-      converted_deleted_at: null,
-      country_detail: {
-        id: 102,
-        name: 'India',
-        dial_code: '+91',
-        dial_min_length: 7,
-        dial_max_length: 14,
-        code: 'IN',
-        currency_name: 'Indian rupee',
-        currency_code: 'INR',
-        currency_symbol: '₹',
-        flag: 'https://zyder.co.in/image/country/flags/IN.png',
-        active: 1,
-        created_at: null,
-        updated_at: null,
-      },
-      roles: [{ ...LEGACY_OWNER_ROLE, pivot: { user_id: 55, role_id: 3 } }],
-    },
-  },
-  {
-    legacy_id: '941bb56f-2775-4685-818e-8326b44ead94',
-    user_id: 39,
-    transport_type: 'Both',
-    service_location_id: serviceLocationId,
-    legacy_service_location_id: LEGACY_OWNER_SERVICE_LOCATION.legacy_id,
-    company_name: 'itc',
-    owner_name: 'princess',
-    name: 'princess',
-    surname: null,
-    email: 'indra@gmail.com',
-    password: null,
-    mobile: '8072694803',
-    phone: null,
-    address: 'hgxbnmkchcufjbjbivjnvjv',
-    postal_code: '908899',
-    city: 'd6hf hmm kb',
-    expiry_date: null,
-    no_of_vehicles: 0,
-    tax_number: '578999bcv8988',
-    bank_name: null,
-    ifsc: null,
-    account_no: null,
-    iban: null,
-    bic: null,
-    active: true,
-    approve: true,
-    status: 'approved',
-    createdAt: new Date('2026-02-28T12:34:16.000Z'),
-    updatedAt: new Date('2026-02-28T13:36:28.000Z'),
-    area_snapshot: LEGACY_OWNER_SERVICE_LOCATION,
-    user_snapshot: {
-      id: 39,
-      name: 'princess',
-      company_key: null,
-      username: null,
-      map_type: null,
-      email: 'indra@gmail.com',
-      mobile: '8072694803',
-      ride_otp: null,
-      gender: 'female',
-      profile_picture: 'https://zyder.co.in/assets/images/Female_default_image.png',
-      stripe_customer_id: null,
-      is_deleted_at: null,
-      country: 102,
-      timezone: 'Asia/Kolkata',
-      active: 1,
-      email_confirmed: 0,
-      mobile_confirmed: 1,
-      fcm_token: 'dqw_CwtrSXa0l9p5oMxCLl:APA91bH1ZbjCzaE-crPxlDOfbU8LBDXg1gerLnzsrWB5Ky6hy9gRvT7LPZb2OSdK9AHh1w2RBSyj-fnuNIofm9FF6GfkdcfusbSMy2lmmjBQ2omVAXlgJQE',
-      apn_token: null,
-      refferal_code: 'v7CmOw',
-      referred_by: null,
-      rating: 0,
-      lang: 'en',
-      zone_id: '8d426929-591a-4bb7-bc60-256abb196363',
-      current_lat: 11.9190793,
-      current_lng: 79.8034286,
-      rating_total: 0,
-      no_of_ratings: 0,
-      login_by: 'android',
-      last_known_ip: null,
-      last_login_at: null,
-      social_provider: null,
-      is_bid_app: 0,
-      social_nickname: null,
-      social_id: null,
-      social_token: null,
-      social_token_secret: null,
-      social_refresh_token: null,
-      social_expires_in: null,
-      social_avatar: null,
-      social_avatar_original: null,
-      created_at: '2026-02-28T12:34:16.000000Z',
-      updated_at: '2026-02-28T13:10:44.000000Z',
-      authorization_code: null,
-      deleted_at: null,
-      service_location_id: LEGACY_OWNER_SERVICE_LOCATION.legacy_id,
-      country_name: 'India',
-      mobile_number: '+918072694803',
-      role_name: 'owner',
-      converted_deleted_at: null,
-      country_detail: {
-        id: 102,
-        name: 'India',
-        dial_code: '+91',
-        dial_min_length: 7,
-        dial_max_length: 14,
-        code: 'IN',
-        currency_name: 'Indian rupee',
-        currency_code: 'INR',
-        currency_symbol: '₹',
-        flag: 'https://zyder.co.in/image/country/flags/IN.png',
-        active: 1,
-        created_at: null,
-        updated_at: null,
-      },
-      roles: [{ ...LEGACY_OWNER_ROLE, pivot: { user_id: 39, role_id: 3 } }],
-    },
-  },
-];
-
+// Setup lists only. Sample riders, drivers, owners, places and plans used to be
+// added here and by the location and owner pages; real ones come from the admin.
 const seedInitialData = async () => {
   const defaults = createDefaultAdminState();
-
-  // Seed Users
-  if (await User.countDocuments() === 0) {
-    await User.insertMany(defaults.users.map(u => ({ ...u, phone: u.mobile, password: 'password123' })));
-  }
-
-  // Seed Service Locations
-  if (await ServiceLocation.countDocuments() === 0) {
-    await ServiceLocation.insertMany(defaults.serviceLocations);
-  }
-
-  // Seed Drivers
-  if (await Driver.countDocuments() === 0) {
-    await Driver.insertMany(defaults.drivers.map(d => ({ ...d, phone: d.mobile })));
-  }
 
   // Seed Languages
   if (await AppLanguage.countDocuments() === 0) {
@@ -3293,11 +3035,6 @@ const seedInitialData = async () => {
   // Seed Notification Channels
   if (await NotificationChannel.countDocuments() === 0) {
     await NotificationChannel.insertMany(defaults.notificationChannels);
-  }
-
-  // Seed Subscription Plans
-  if (await SubscriptionPlan.countDocuments() === 0) {
-    await SubscriptionPlan.insertMany(defaults.subscriptionPlans);
   }
 
   // Seed Preferences
@@ -3320,71 +3057,11 @@ const seedInitialData = async () => {
     await OnboardingScreen.insertMany(defaults.onboardingScreens);
   }
 
-  await ensureFleetOwnersSeeded();
 };
 
-export const ensureServiceLocationsSeeded = async () => {
-  if (await ServiceLocation.countDocuments() === 0) {
-    const defaults = createDefaultAdminState();
-    await ServiceLocation.insertMany(defaults.serviceLocations);
-  }
-};
-
-export const ensureFleetOwnersSeeded = async () => {
-  const now = new Date();
-
-  const serviceLocation = await ServiceLocation.findOneAndUpdate(
-    {
-      $or: [
-        { legacy_id: LEGACY_OWNER_SERVICE_LOCATION.legacy_id },
-        { name: LEGACY_OWNER_SERVICE_LOCATION.name },
-      ],
-    },
-    {
-      $set: {
-        ...LEGACY_OWNER_SERVICE_LOCATION,
-        updatedAt: LEGACY_OWNER_SERVICE_LOCATION.updatedAt || now,
-      },
-      $setOnInsert: {
-        createdAt: LEGACY_OWNER_SERVICE_LOCATION.createdAt || now,
-      },
-    },
-    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
-  );
-
-  const ownerSeeds = buildLegacyOwnerSeeds(serviceLocation._id);
-
-  for (const seed of ownerSeeds) {
-    const existingOwner = await Owner.findOne({
-      $or: [
-        { legacy_id: seed.legacy_id },
-        { email: seed.email },
-        { mobile: seed.mobile },
-      ],
-    }).lean();
-
-    if (existingOwner) {
-      await Owner.updateOne(
-        { _id: existingOwner._id },
-        {
-          $set: {
-            ...seed,
-            updatedAt: seed.updatedAt || now,
-          },
-          $setOnInsert: {
-            createdAt: seed.createdAt || now,
-          },
-        },
-      );
-      continue;
-    }
-
-    await Owner.create(seed);
-  }
-};
-
+// Never creates an admin: this used to add a super admin with a fixed, guessable
+// password. Admins come from Admin Management or scripts/seedZicabAdmin.js.
 export const ensureAdminState = async () => {
-  await syncDefaultAdminRecord();
   await seedInitialData();
   return { ready: true };
 };
@@ -3753,7 +3430,7 @@ export const forgotPassword = async (email) => {
   // Send real email
   await sendEmail({
     to: email,
-    subject: `Password Reset OTP for ${process.env.APP_NAME || 'Appzeto 24'}`,
+    subject: `Password Reset OTP for ${process.env.APP_NAME || 'Ferrido'}`,
     text: `Your OTP for password reset is: ${otp}. It will expire in 10 minutes.`,
     html: `
       <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px; max-width: 500px;">
@@ -3765,7 +3442,7 @@ export const forgotPassword = async (email) => {
         </div>
         <p>This OTP is valid for 10 minutes. If you did not request this, please ignore this email.</p>
         <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
-        <p style="font-size: 12px; color: #666;">Regards,<br>Team ${process.env.APP_NAME || 'Appzeto 24'}</p>
+        <p style="font-size: 12px; color: #666;">Regards,<br>Team ${process.env.APP_NAME || 'Ferrido'}</p>
       </div>
     `,
   });
@@ -4604,6 +4281,15 @@ export const countPendingDriverWithdrawals = async (currentAdmin = null) => {
   return { count: await WithdrawalRequest.countDocuments({ status: 'pending' }) };
 };
 
+/// Payments for the admin bell. An admin who may not see earnings gets an empty
+/// list, not an error, because the bell asks every 30 seconds.
+export const getRecentPayments = async (currentAdmin = null, { limit = 20 } = {}) => {
+  if (currentAdmin && !hasAdminPermission(currentAdmin, 'earnings.view')) {
+    return { results: [] };
+  }
+  return listRecentPayments({ limit });
+};
+
 export const getDriverActivityFeed = async (currentAdmin = null, { limit = 20 } = {}) => {
   if (currentAdmin) {
     assertAdminPermission(currentAdmin, 'drivers.view', 'drivers');
@@ -5156,10 +4842,15 @@ export const approveDriverWithdrawalRequest = async (requestId, adminId = null) 
       throw new ApiError(400, 'Only pending withdrawal requests can be approved');
     }
 
-    const driver = await Driver.findById(request.driver_id).session(session);
+    const driver = await Driver.findById(request.driver_id).select('+paidWithdrawalRequestIds').session(session);
     if (!driver) {
       throw new ApiError(404, 'Driver not found');
     }
+
+    // The money already left the wallet but the request was not closed: another
+    // approval is finishing right now, or an earlier one stopped half way.
+    // Close it without a second debit.
+    const alreadyPaid = (driver.paidWithdrawalRequestIds || []).includes(String(request._id));
 
     const requestAmount = Math.round(Number(request.amount || 0) * 100) / 100;
     const currentBalance = Math.round(Number(driver.wallet?.balance || 0) * 100) / 100;
@@ -5168,12 +4859,13 @@ export const approveDriverWithdrawalRequest = async (requestId, adminId = null) 
       throw new ApiError(400, 'Withdrawal request amount is invalid');
     }
 
-    if (currentBalance < requestAmount) {
+    if (!alreadyPaid && currentBalance < requestAmount) {
       throw new ApiError(400, 'Driver wallet balance is not enough for this withdrawal');
     }
 
-    const walletResult = await applyDriverWalletAdjustment({
+    const walletResult = alreadyPaid ? null : await applyDriverWalletAdjustment({
       driverId: driver._id,
+      withdrawalRequestId: request._id,
       amount: -requestAmount,
       type: 'adjustment',
       description: 'Driver withdrawal approved by admin',
@@ -5190,10 +4882,13 @@ export const approveDriverWithdrawalRequest = async (requestId, adminId = null) 
 
     await session.commitTransaction();
 
-    emitToDriver(driver._id, 'driver:wallet:updated', {
-      wallet: walletResult.wallet,
-      transaction: walletResult.transaction,
-    });
+    const wallet = walletResult?.wallet || (await serializeDriverWallet(driver));
+    if (walletResult) {
+      emitToDriver(driver._id, 'driver:wallet:updated', {
+        wallet,
+        transaction: walletResult.transaction,
+      });
+    }
 
     return {
       request: {
@@ -5205,7 +4900,7 @@ export const approveDriverWithdrawalRequest = async (requestId, adminId = null) 
         createdAt: request.createdAt,
         updatedAt: request.updatedAt,
       },
-      wallet: walletResult.wallet,
+      wallet,
     };
   } catch (error) {
     await session.abortTransaction();
@@ -5225,8 +4920,21 @@ export const rejectDriverWithdrawalRequest = async (requestId) => {
     throw new ApiError(400, 'Only pending withdrawal requests can be rejected');
   }
 
-  request.status = 'cancelled';
-  await request.save();
+  if (await Driver.exists({ _id: request.driver_id, paidWithdrawalRequestIds: String(request._id) })) {
+    throw new ApiError(409, 'This withdrawal was already paid from the wallet. Approve it to close it.');
+  }
+
+  // Only while still pending, so a rejection cannot overwrite an approval.
+  const rejected = await WithdrawalRequest.findOneAndUpdate(
+    { _id: request._id, status: 'pending' },
+    { $set: { status: 'cancelled' } },
+    { returnDocument: 'after' },
+  );
+  if (!rejected) {
+    throw new ApiError(409, 'This withdrawal request was just handled by someone else');
+  }
+  request.status = rejected.status;
+  request.updatedAt = rejected.updatedAt;
 
   return {
     request: {
@@ -5640,12 +5348,84 @@ export const createDriver = async (payload = {}, currentAdmin = null) => {
 const readDocumentStatus = (document = {}) =>
   String(document?.status || document?.verificationStatus || document?.reviewStatus || '').trim().toLowerCase();
 
+/**
+ * The documents still standing between this driver and approval: every one that
+ * is required of them, plus any optional one they uploaded, until an admin has
+ * approved it. A fleet driver's own form asks for no individual documents, so
+ * only those they did upload count.
+ */
+const listUnverifiedDriverDocuments = async (driver) => {
+  if (String(driver?.onboarding?.role || '').trim().toLowerCase() === 'owner') return [];
+
+  const byKey = new Map(
+    Object.entries(driver?.documents || {})
+      .filter(([, value]) => value && typeof value === 'object')
+      .map(([key, value]) => [key.trim().toLowerCase(), value]),
+  );
+  const templates = await listDriverNeededDocuments({ activeOnly: true, includeFields: true });
+
+  return templates.flatMap((template) => {
+    const accountType = String(template.account_type || 'individual').trim().toLowerCase();
+    const askedOfDriver = accountType === 'both' || (accountType === 'individual' && !driver?.owner_id);
+
+    return template.fields.flatMap((field) => {
+      const document = byKey.get(String(field.key).trim().toLowerCase());
+      if (!document && !(askedOfDriver && template.is_required)) return [];
+
+      const status = document ? readDocumentStatus(document) || 'pending' : 'missing';
+      return ['approved', 'verified'].includes(status) ? [] : [{ key: field.key, name: field.label, status }];
+    });
+  });
+};
+
+const assertDriverDocumentsVerified = async (driver) => {
+  const unverified = await listUnverifiedDriverDocuments(driver);
+  if (unverified.length > 0) {
+    throw new ApiError(
+      400,
+      `Verify documents first. Not approved yet: ${unverified.map((item) => item.name).join(', ')}`,
+    );
+  }
+};
+
+/// Tells the driver which documents were just rejected, why, and where to send
+/// them again. A driver who is not approved yet has no way into the app's own
+/// documents page, so they are sent to the website, which has one for them.
+const notifyDriverOfRejectedDocuments = async (driver, previousDocuments = {}) => {
+  const rejected = Object.entries(driver.documents || {}).filter(
+    ([key, document]) =>
+      readDocumentStatus(document) === 'rejected' && readDocumentStatus(previousDocuments?.[key]) !== 'rejected',
+  );
+  if (rejected.length === 0) return false;
+
+  const templates = await listDriverNeededDocuments({ activeOnly: false, includeFields: true });
+  const labels = new Map(templates.flatMap((template) => template.fields.map((field) => [field.key, field.label])));
+  const lines = rejected.map(([key, document]) => {
+    const reason = String(document.rejection_reason || document.comment || '').trim();
+    const name = labels.get(key) || document.name || key;
+    return reason ? `${name}: ${reason}` : name;
+  });
+  const howTo =
+    driver.approve === true
+      ? 'Open Documents in your profile and upload it again.'
+      : `Log in at ${env.publicFrontendUrl}/taxi/driver/login with your mobile number and tap Fix Document to upload it again.`;
+
+  await notifyDriver({
+    driverId: driver._id,
+    title: rejected.length === 1 ? 'Document not approved' : 'Documents not approved',
+    body: `${lines.join('; ')}. ${howTo}`,
+    type: 'document_rejected',
+    data: { documentKeys: rejected.map(([key]) => key).join(',') },
+  });
+  return true;
+};
+
 /// Closes a driver's pending profile change once an admin save resolves it,
 /// and tells the driver. Approved means the driver is approved again and no
 /// document is still waiting; a rejected document or a rejected driver closes
 /// it as rejected. Anything else (a partial review) leaves it pending, so the
 /// driver hears about it once, when it is really done.
-const settleDriverProfileChange = async (driver, update, currentAdmin) => {
+const settleDriverProfileChange = async (driver, update, currentAdmin, { rejectionAlreadySent = false } = {}) => {
   const documents = Object.values(driver.documents || {}).filter((item) => item && typeof item === 'object');
   const statuses = documents.map(readDocumentStatus);
   const anyDocumentPending = statuses.some((status) => status === 'pending');
@@ -5678,7 +5458,7 @@ const settleDriverProfileChange = async (driver, update, currentAdmin) => {
       },
     },
   );
-  if (!settled.modifiedCount) {
+  if (!settled.modifiedCount || (outcome === 'rejected' && rejectionAlreadySent)) {
     return;
   }
 
@@ -5841,12 +5621,28 @@ export const updateDriver = async (id, payload, currentAdmin = null) => {
     update.onboarding = payload.onboarding;
   }
 
-  const previous = await Driver.findById(id).select('profileChangeRequest').lean();
+  const previous = await Driver.findById(id)
+    .select('profileChangeRequest approve documents owner_id onboarding.role')
+    .lean();
+  if (!previous) throw new ApiError(404, 'Driver not found');
+
+  if (update.approve === true && previous.approve !== true) {
+    await assertDriverDocumentsVerified({ ...previous, documents: update.documents ?? previous.documents });
+  }
+
   const driver = await Driver.findByIdAndUpdate(id, update, { returnDocument: 'after' });
   if (!driver) throw new ApiError(404, 'Driver not found');
 
+  // The save already succeeded; a failed notification must not undo it.
+  const rejectionAlreadySent =
+    update.documents !== undefined &&
+    (await notifyDriverOfRejectedDocuments(driver, previous.documents).catch((error) => {
+      console.error('Document rejection notification failed', String(driver._id), error.message);
+      return false;
+    }));
+
   if (previous?.profileChangeRequest?.status === 'pending') {
-    await settleDriverProfileChange(driver, update, currentAdmin);
+    await settleDriverProfileChange(driver, update, currentAdmin, { rejectionAlreadySent });
   }
 
   // Approval is the trigger for the one-time joining bonus. Deliberately not
@@ -5855,20 +5651,9 @@ export const updateDriver = async (id, payload, currentAdmin = null) => {
   // failed when it did not. grantDriverJoiningBonus releases its claim on error,
   // so the credit is retried the next time approval is saved.
   if (update.approve === true) {
-    const bonusResult = await grantDriverJoiningBonus({ driverId: driver._id, grantedBy: currentAdmin?._id || null })
-      .catch((error) => {
-        console.error('Driver joining bonus failed', driver._id, error.message);
-        return null;
-      });
-
-    // First pass ever is paid from the bonus that was just credited, not
-    // left sitting in the wallet. Same fire-and-forget reasoning as above -
-    // the approval already succeeded.
-    const bonusAmount = Number(bonusResult?.transaction?.amount || 0);
-    if (bonusAmount > 0) {
-      await purchaseDriverSubscriptionFromJoiningBonus({ driverId: driver._id, bonusAmount })
-        .catch((error) => console.error('Driver joining bonus auto-subscription failed', driver._id, error.message));
-    }
+    // The bonus stays in the wallet; the driver decides whether to buy a pass.
+    await grantDriverJoiningBonus({ driverId: driver._id, grantedBy: currentAdmin?._id || null })
+      .catch((error) => console.error('Driver joining bonus failed', driver._id, error.message));
   }
 
   return serializeDriver(driver);
@@ -6047,6 +5832,7 @@ export const getDriverProfile = async (id) => {
   return {
     ...serializeDriver(driver),
     documents: labelDriverDocuments(driver.documents || {}, documentLabels),
+    unverified_documents: driver.approve === true ? [] : await listUnverifiedDriverDocuments(driver),
     joined_at: driver.createdAt ? new Date(driver.createdAt).toLocaleString('en-IN') : 'N/A',
     vehicle: {
       type: driver.vehicleType || driver.registerFor || '',
@@ -6367,7 +6153,6 @@ export const listUserSubscriptionsByUserId = async (userId) => {
 };
 
 export const listServiceLocations = async (currentAdmin = null) => {
-  await ensureServiceLocationsSeeded();
   if (currentAdmin) {
     assertAdminPermission(currentAdmin, 'service_locations.view', 'service locations');
   }
@@ -6416,7 +6201,6 @@ export const createServiceLocation = async (payload, currentAdmin = null) => {
     throw new ApiError(400, 'Service location name is required');
   }
 
-  await ensureServiceLocationsSeeded();
   const persistedLocation = await ServiceLocation.create(normalizeServiceLocationPayload(payload));
   return persistedLocation.toObject();
 
@@ -6444,7 +6228,6 @@ export const createServiceLocation = async (payload, currentAdmin = null) => {
 };
 
 export const updateServiceLocation = async (id, payload, currentAdmin = null) => {
-  await ensureServiceLocationsSeeded();
   const persistedLocation = await ServiceLocation.findById(id);
   if (!persistedLocation) {
     throw new ApiError(404, 'Service location not found');
@@ -6478,7 +6261,6 @@ export const updateServiceLocation = async (id, payload, currentAdmin = null) =>
 };
 
 export const deleteServiceLocation = async (id, currentAdmin = null) => {
-  await ensureServiceLocationsSeeded();
   if (currentAdmin) {
     assertAdminPermission(currentAdmin, 'service_locations.view', 'service locations');
     assertServiceLocationAccess(currentAdmin, id);
@@ -6496,7 +6278,6 @@ export const deleteServiceLocation = async (id, currentAdmin = null) => {
 };
 
 export const listNearbyServiceLocations = async ({ latitude, longitude, maxDistance = 50000, limit = 20 }) => {
-  await ensureServiceLocationsSeeded();
 
   const lat = Number(latitude);
   const lng = Number(longitude);
@@ -7549,7 +7330,8 @@ const normalizeAppModuleIds = (value) => {
   )];
 };
 
-export const createVehicleType = async (payload) => {
+export const createVehicleType = async (input) => {
+  const payload = await storeInlineImages(input, { folder: 'vehicles', publicIdPrefix: 'vehicle' });
   if (!payload.name?.trim()) {
     throw new ApiError(400, 'Vehicle name is required');
   }
@@ -7605,7 +7387,8 @@ export const createVehicleType = async (payload) => {
   return vehicle.toObject();
 };
 
-export const updateVehicleType = async (id, payload) => {
+export const updateVehicleType = async (id, input) => {
+  const payload = await storeInlineImages(input, { folder: 'vehicles', publicIdPrefix: 'vehicle' });
   const vehicle = await Vehicle.findById(id);
   if (!vehicle) {
     throw new ApiError(404, 'Vehicle type not found');
@@ -8375,7 +8158,6 @@ export const deleteSetPrice = async (id, currentAdmin = null) => {
 };
 
 export const listOwners = async (queryArgs = {}, currentAdmin = null) => {
-  await ensureFleetOwnersSeeded();
   if (currentAdmin) {
     assertAdminPermission(currentAdmin, 'owners.view', 'owners');
   }
@@ -8399,7 +8181,6 @@ export const listOwners = async (queryArgs = {}, currentAdmin = null) => {
 };
 
 export const approveOwnerSignupFromDriver = async (driverId) => {
-  await ensureFleetOwnersSeeded();
 
   const id = String(driverId || '').trim();
   if (!id) {
@@ -8513,7 +8294,6 @@ export const approveOwnerSignupFromDriver = async (driverId) => {
 };
 
 export const getOwnerById = async (id, currentAdmin = null) => {
-  await ensureFleetOwnersSeeded();
 
   const ownerId = String(id || '').trim();
   if (!ownerId) throw new ApiError(400, 'Owner id is required');
@@ -8586,6 +8366,7 @@ export const createOwner = async (payload) => {
     postal_code: payload.postal_code || null,
     city: payload.city || null,
     tax_number: payload.tax_number || null,
+    ...normalizeOwnerCommission(payload),
     active: normalizeBoolean(payload.active ?? true),
     approve: normalizeBoolean(payload.approve ?? false),
     status: normalizeBoolean(payload.approve ?? false) ? 'approved' : 'pending',
@@ -8674,6 +8455,7 @@ export const updateOwner = async (id, payload) => {
   if (payload.city !== undefined) owner.city = payload.city || null;
   if (payload.tax_number !== undefined) owner.tax_number = payload.tax_number || null;
   if (payload.no_of_vehicles !== undefined) owner.no_of_vehicles = Number(payload.no_of_vehicles || 0);
+  if (payload.commission_value !== undefined) owner.set(normalizeOwnerCommission(payload));
   if (payload.documents !== undefined) {
     if (!owner.user_snapshot) {
       owner.user_snapshot = {};
@@ -8701,7 +8483,6 @@ export const approveOwner = async (id, payload) =>
   updateOwner(id, { approve: normalizeBoolean(payload.approve), active: true });
 
 export const listFleetVehicles = async () => {
-  await ensureFleetOwnersSeeded();
 
   const items = await FleetVehicle.find()
     .populate('owner_id', 'company_name owner_name name email mobile')
@@ -8714,7 +8495,6 @@ export const listFleetVehicles = async () => {
 };
 
 export const createFleetVehicle = async (payload = {}) => {
-  await ensureFleetOwnersSeeded();
 
   const ownerId = payload.owner_id || payload.ownerId;
   const serviceLocationId = payload.service_location_id || payload.serviceLocationId;
@@ -8764,7 +8544,6 @@ export const createFleetVehicle = async (payload = {}) => {
 };
 
 export const updateFleetVehicle = async (id, payload = {}) => {
-  await ensureFleetOwnersSeeded();
 
   const item = await FleetVehicle.findById(id);
   if (!item) throw new ApiError(404, 'Fleet vehicle not found');
@@ -8985,7 +8764,7 @@ const dateMatch = (startDate, endDate) => {
 /// sits in driver wallets. Zone and vehicle filters do not apply to these.
 const getAdminEarningExtras = async ({ startDate, endDate }) => {
   const range = dateMatch(startDate, endDate);
-  const [subscriptions, refunds, pending, wallets] = await Promise.all([
+  const [subscriptions, refunds, pending, wallets, customerSubscriptions] = await Promise.all([
     DriverSubscription.aggregate([
       { $match: { paidAt: { $ne: null, ...range } } },
       { $group: { _id: null, amount: { $sum: '$amount' }, count: { $sum: 1 } } },
@@ -9010,6 +8789,10 @@ const getAdminEarningExtras = async ({ startDate, endDate }) => {
       { $match: { 'wallet.balance': { $gt: 0 } } },
       { $group: { _id: null, amount: { $sum: '$wallet.balance' } } },
     ]),
+    UserSubscription.aggregate([
+      { $match: { purchasedAt: { $ne: null, ...range } } },
+      { $group: { _id: null, amount: { $sum: '$amount' }, count: { $sum: 1 } } },
+    ]),
   ]);
   const money = (value) => Number(Number(value || 0).toFixed(2));
   const byStatus = (...statuses) => pending
@@ -9025,6 +8808,8 @@ const getAdminEarningExtras = async ({ startDate, endDate }) => {
     withdrawalsFailedCount: failed.count,
     subscriptionRevenue: money(subscriptions[0]?.amount),
     subscriptionCount: subscriptions[0]?.count || 0,
+    customerSubscriptionRevenue: money(customerSubscriptions[0]?.amount),
+    customerSubscriptionCount: customerSubscriptions[0]?.count || 0,
     refunds: money(refunds[0]?.amount),
     refundCount: refunds[0]?.count || 0,
     pendingSettlements: money(waiting.amount),
@@ -9177,6 +8962,8 @@ export const getAdminEarnings = async (query = {}) => {
       averageCommission: rows.length ? Number((totals.adminCommission / rows.length).toFixed(2)) : 0,
       subscriptionRevenue: extras.subscriptionRevenue,
       subscriptionCount: extras.subscriptionCount,
+      customerSubscriptionRevenue: extras.customerSubscriptionRevenue,
+      customerSubscriptionCount: extras.customerSubscriptionCount,
       refunds: extras.refunds,
       refundCount: extras.refundCount,
       netPlatformRevenue: Number(netPlatformRevenue.toFixed(2)),
@@ -10473,7 +10260,8 @@ export const listRentalVehicleTypes = async () => {
   return items.map((item) => serializeRentalVehicleType(item));
 };
 
-export const createRentalVehicleType = async (payload = {}) => {
+export const createRentalVehicleType = async (input = {}) => {
+  const payload = await storeInlineImages(input, { folder: 'vehicles', publicIdPrefix: 'rental' });
   const normalizedPayload = normalizeRentalVehiclePayload(payload);
 
   if (!normalizedPayload.name) {
@@ -10489,7 +10277,8 @@ export const createRentalVehicleType = async (payload = {}) => {
   return serializeRentalVehicleType(item.toObject());
 };
 
-export const updateRentalVehicleType = async (id, payload = {}) => {
+export const updateRentalVehicleType = async (id, input = {}) => {
+  const payload = await storeInlineImages(input, { folder: 'vehicles', publicIdPrefix: 'rental' });
   const existingItem = await RentalVehicleType.findById(id);
 
   if (!existingItem) {
@@ -10917,7 +10706,8 @@ export const listGoodsTypes = async () => {
   };
 };
 
-export const createGoodsType = async (payload) => {
+export const createGoodsType = async (input) => {
+  const payload = await storeInlineImages(input, { folder: 'goods', publicIdPrefix: 'goods' });
   const name = payload.goods_type_name || payload.name || '';
   if (!name.trim()) {
     throw new ApiError(400, 'Goods type name is required');
@@ -10939,7 +10729,8 @@ export const createGoodsType = async (payload) => {
   return serializeGoodsType(item.toObject());
 };
 
-export const updateGoodsType = async (id, payload) => {
+export const updateGoodsType = async (id, input) => {
+  const payload = await storeInlineImages(input, { folder: 'goods', publicIdPrefix: 'goods' });
   const item = await GoodsType.findById(id);
   if (!item) throw new ApiError(404, 'Goods type not found');
 
@@ -12450,7 +12241,10 @@ export const updateGeneralSettings = async (category, payload) => {
 
   if (appSettingsCategoryMap[category]) {
     const key = appSettingsCategoryMap[category];
-    appSettings[key] = { ...(appSettings[key] || {}), ...newValues };
+    const cleanValues = key === 'wallet_setting'
+      ? sanitizeJoiningBonusSettings(sanitizeTopUpBonusSettings(newValues))
+      : newValues;
+    appSettings[key] = { ...(appSettings[key] || {}), ...cleanValues };
     appSettings.markModified(key);
     await appSettings.save();
     if (key === 'wallet_setting') recheckDriverWalletBlocks();
@@ -12511,7 +12305,8 @@ export const listAppModules = async (query = {}) => {
   };
 };
 
-export const createAppModule = async (payload) => {
+export const createAppModule = async (input) => {
+  const payload = await storeInlineImages(input, { folder: 'modules', publicIdPrefix: 'module' });
   const item = await TaxiAppModule.create({
     name: String(payload.name || '').trim(),
     transport_type: payload.transport_type || 'taxi',
@@ -12528,7 +12323,8 @@ export const createAppModule = async (payload) => {
   return item.toObject();
 };
 
-export const updateAppModule = async (id, payload) => {
+export const updateAppModule = async (id, input) => {
+  const payload = await storeInlineImages(input, { folder: 'modules', publicIdPrefix: 'module' });
   const update = {};
   if (payload.name !== undefined) update.name = String(payload.name).trim();
   if (payload.transport_type !== undefined) update.transport_type = payload.transport_type;
@@ -12902,6 +12698,42 @@ export const getAdminEarningDetails = async (query = {}) => {
         rows,
         total: rows.length,
         totals: [{ label: 'Driver earnings', value: money(summary.driverEarnings), type: 'money' }, { label: 'Drivers', value: rows.length }],
+      };
+    }
+    case 'driver-subscriptions':
+    case 'customer-subscriptions': {
+      const forDrivers = metric === 'driver-subscriptions';
+      const range = dateMatch(earnings.filters?.from ? new Date(earnings.filters.from) : null, earnings.filters?.to ? new Date(`${earnings.filters.to}T23:59:59.999`) : null);
+      const passes = forDrivers
+        ? await DriverSubscription.find({ paidAt: { $ne: null, ...range } }).sort({ paidAt: -1 }).populate('driverId', 'name phone').lean()
+        : await UserSubscription.find({ purchasedAt: { $ne: null, ...range } }).sort({ purchasedAt: -1 }).populate('userId', 'name phone').lean();
+      const rows = passes.map((pass) => {
+        const buyer = (forDrivers ? pass.driverId : pass.userId) || {};
+        return {
+          date: forDrivers ? pass.paidAt : pass.purchasedAt,
+          name: buyer.name || (forDrivers ? 'Driver' : 'Customer'),
+          phone: buyer.phone || '',
+          plan: (forDrivers ? pass.planName : pass.name) || 'Subscription',
+          amount: money(pass.amount),
+        };
+      });
+      return {
+        metric,
+        title: forDrivers ? 'Driver subscription earning' : 'Customer subscription earning',
+        description: `Every subscription ${forDrivers ? 'drivers' : 'customers'} bought in the period. Zone and vehicle filters do not apply.`,
+        columns: [
+          { key: 'date', label: 'Date', type: 'date' },
+          { key: 'name', label: forDrivers ? 'Driver' : 'Customer' },
+          { key: 'phone', label: 'Phone' },
+          { key: 'plan', label: 'Plan' },
+          { key: 'amount', label: 'Amount', type: 'money' },
+        ],
+        rows,
+        total: rows.length,
+        totals: [
+          { label: 'Subscription earning', value: money(forDrivers ? summary.subscriptionRevenue : summary.customerSubscriptionRevenue), type: 'money' },
+          { label: 'Subscriptions', value: rows.length },
+        ],
       };
     }
     case 'net-revenue': {

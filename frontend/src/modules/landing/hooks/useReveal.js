@@ -63,6 +63,7 @@ export default function useReveal(scope, deps = []) {
     // IntersectionObserver always delivers an initial callback per observed
     // target, so this is a liveness probe for the backstop below.
     let observerFired = false;
+    const revealed = new WeakSet();
 
     const revealIO = new IntersectionObserver(
       (entries) => {
@@ -70,6 +71,7 @@ export default function useReveal(scope, deps = []) {
         entries.forEach((entry) => {
           if (!entry.isIntersecting) return;
           const el = entry.target;
+          revealed.add(el);
           if (el.hasAttribute('data-reveal-stagger')) {
             Array.from(el.children).forEach((c) => c.classList.add('is-visible'));
           } else {
@@ -85,6 +87,24 @@ export default function useReveal(scope, deps = []) {
     Array.from(root.querySelectorAll('[data-reveal], [data-reveal-mask]'))
       .concat(groups)
       .forEach((el) => revealIO.observe(el));
+
+    // Cards swapped in after the reveal ran (the bundled copy is replaced once the
+    // API answers) are new elements without `is-visible`. Their row is no longer
+    // observed, so without this they stay at opacity 0 and the page looks empty.
+    const lateContent = new MutationObserver((records) => {
+      records.forEach(({ target, addedNodes }) => {
+        addedNodes.forEach((node) => {
+          if (node.nodeType !== Node.ELEMENT_NODE) return;
+          if (revealed.has(target) && target.hasAttribute('data-reveal-stagger')) {
+            node.classList.add('is-visible');
+          }
+          const selector = '[data-reveal], [data-reveal-mask], [data-reveal-stagger]';
+          if (node.matches(selector)) revealIO.observe(node);
+          node.querySelectorAll(selector).forEach((el) => revealIO.observe(el));
+        });
+      });
+    });
+    lateContent.observe(root, { childList: true, subtree: true });
 
     const countIO = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
@@ -118,6 +138,7 @@ export default function useReveal(scope, deps = []) {
 
     return () => {
       clearTimeout(safety);
+      lateContent.disconnect();
       revealIO.disconnect();
       countIO.disconnect();
       root.removeAttribute(ROOT_ATTR);

@@ -54,30 +54,31 @@ const getVehicleRecencyScore = (vehicle = {}) => {
 };
 
 const DELIVERY_CATEGORY_OPTIONS = [
-  {
-    id: 'trucks',
-    title: 'Trucks',
-    img: trucksImg,
-    searchTokens: ['truck', 'lcv', 'hcv', 'mcv', 'loader'],
-  },
+  // The client's order; the website and the admin form keep the same one.
   {
     id: '2wheeler',
-    title: '2 Wheeler',
+    title: 'Bike Parcel',
     img: bikeImg,
     searchTokens: ['bike', 'scooter', 'cycle', '2-wheeler'],
   },
   {
     id: 'auto',
-    title: 'Auto',
+    title: 'Auto Parcel',
     img: '/2_AutoRickshaw.png',
     searchTokens: ['auto', 'rickshaw', 'tuk', '3-wheeler', 'three-wheeler'],
+  },
+  {
+    id: 'trucks',
+    title: 'Mini Truck Parcel',
+    img: trucksImg,
+    searchTokens: ['truck', 'lcv', 'hcv', 'mcv', 'loader'],
   },
   {
     id: 'movers',
     title: 'Packers & Movers',
     img: moversImg,
     searchTokens: ['mover', 'packers'],
-  }
+  },
 ];
 
 const ParcelType = () => {

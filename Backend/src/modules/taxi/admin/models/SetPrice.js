@@ -176,6 +176,12 @@ const setPriceSchema = new mongoose.Schema(
       type: Number,
       default: null,
     },
+    /// Flat fee added per EXTRA pickup on a multi-pickup parcel (beyond the
+    /// first). For N pickups it is charged (N - 1) times.
+    extra_pickup_fee: {
+      type: Number,
+      default: 0,
+    },
     outstation_base_price: {
       type: Number,
       default: 0,
