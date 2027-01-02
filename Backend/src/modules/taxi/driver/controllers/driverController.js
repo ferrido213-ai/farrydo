@@ -39,7 +39,7 @@ import {
   hashPassword,
   signAccessToken,
 } from "../services/authService.js";
-import { cancelScheduledRideByDriver, emitToDriver } from "../../services/dispatchService.js";
+import { cancelScheduledRideByDriver, emitToDriver, emitToAdmins } from "../../services/dispatchService.js";
 import { notifyLateAvailableDriver } from "../../services/dispatchService.js";
 import { findZoneByPickup } from "../services/locationService.js";
 import { listDriverServiceLocations } from "../services/serviceLocationService.js";
@@ -2792,8 +2792,9 @@ export const registerDriver = async (req, res) => {
     phone,
     password: await hashPassword(password),
     vehicleType,
-    approve: true,
-    status: "approved",
+    // An admin approves the driver once the documents are verified.
+    approve: false,
+    status: "pending",
     zoneId: zone?._id || null,
     location: toPoint(coordinates, "location"),
   });
@@ -3051,6 +3052,7 @@ export const getCurrentDriver = async (req, res) => {
       wallet: await serializeDriverWallet(driver),
       bankDetails: serializeDriverBankDetails(driver.bankDetails),
       referralCode: driver.referralCode || "",
+      referralCount: Number(driver.referralCount || 0),
       deletionRequest: driver.deletionRequest || { status: "none" },
       isOnline: driver.isOnline,
       isOnRide: driver.isOnRide,
@@ -3429,7 +3431,12 @@ export const addDriverEmergencyContact = async (req, res) => {
 
   res.status(201).json({
     success: true,
-    data: serializeEmergencyContact(addedContact),
+    data: {
+      ...serializeEmergencyContact(addedContact),
+      // The full list too, like the delete route: the driver app rebuilds its
+      // screen from `results`, and without it a saved contact looked lost.
+      results: driver.emergencyContacts.map(serializeEmergencyContact),
+    },
   });
 };
 
@@ -4327,17 +4334,20 @@ export const updateCurrentDriverDocument = async (req, res) => {
     expiryDate: String(document.expiryDate || document.expiry_date || existingDocument.expiryDate || existingDocument.expiry_date || "").trim(),
     expiry_date: String(document.expiryDate || document.expiry_date || existingDocument.expiryDate || existingDocument.expiry_date || "").trim(),
     expiresAt: String(document.expiryDate || document.expiry_date || existingDocument.expiryDate || existingDocument.expiry_date || "").trim(),
-    status: document.status ? String(document.status).trim() : "pending",
-    verificationStatus: document.verificationStatus ? String(document.verificationStatus).trim() : "pending",
-    reviewStatus: document.reviewStatus ? String(document.reviewStatus).trim() : "pending",
-    comment: document.comment !== undefined ? String(document.comment || "").trim() : "",
-    remarks: document.remarks !== undefined ? String(document.remarks || "").trim() : "",
-    reason: document.reason !== undefined ? String(document.reason || "").trim() : "",
-    admin_comment: document.admin_comment !== undefined ? String(document.admin_comment || "").trim() : "",
-    rejection_reason: document.rejection_reason !== undefined ? String(document.rejection_reason || "").trim() : "",
+    // Only an admin decides these: whatever the driver sends, a changed
+    // document goes back to review and the old rejection note is dropped.
+    status: "pending",
+    verificationStatus: "pending",
+    reviewStatus: "pending",
+    comment: "",
+    remarks: "",
+    reason: "",
+    admin_comment: "",
+    rejection_reason: "",
     reviewedAt: null,
     reverificationRequestedAt: new Date().toISOString(),
   };
+  delete updatedDocument.approvalStatus;
 
   driver.documents = {
     ...(driver.documents || {}),
@@ -4345,10 +4355,20 @@ export const updateCurrentDriverDocument = async (req, res) => {
   };
 
   driver.markModified("documents");
-  // Onboarding uploads go through here too; only an approved driver's
-  // re-upload is a profile change the admin needs to look at.
+  // Onboarding uploads go through here too; the admin needs to look at an
+  // approved driver's re-upload, and at the replacement for a rejected one.
   if (driver.approve === true) {
     markProfileChangePending(driver, `documents:${documentKey}`);
+  }
+  if (driver.approve === true || existingStatus === "rejected") {
+    emitToAdmins('driver:profile_change:new', {
+      driverId: String(driver._id),
+      name: driver.name || '',
+      phone: driver.phone || '',
+      field: `documents:${documentKey}`,
+      kind: 'document',
+      createdAt: new Date().toISOString(),
+    });
   }
   await driver.save({ validateModifiedOnly: true });
 
@@ -6302,7 +6322,37 @@ export const updateBusDriverLiveTripStatus = async (req, res) => {
   });
 };
 
+// Drivers with a withdrawal request being saved right now, so a double tap
+// saves one.
+const withdrawalRequestsInProgress = new Set();
+
+/** Whether there is an account to pay into: saved details or a bank document. */
+const hasPayoutAccount = (driver) => {
+  const bank = serializeDriverBankDetails(driver.bankDetails || {});
+  if (bank.upiId || bank.qrCodeImage || bank.accountNumber) return true;
+
+  const documents = driver.documents instanceof Map
+    ? Object.fromEntries(driver.documents)
+    : driver.documents || {};
+  return Object.entries(documents).some(([key, value]) => value && /bank|cheque|passbook/i.test(key));
+};
+
 export const createDriverWithdrawalRequest = async (req, res) => {
+  const driverKey = String(req.auth.sub);
+
+  if (withdrawalRequestsInProgress.has(driverKey)) {
+    throw new ApiError(409, "A withdrawal request is already being submitted");
+  }
+
+  withdrawalRequestsInProgress.add(driverKey);
+  try {
+    await saveDriverWithdrawalRequest(req, res);
+  } finally {
+    withdrawalRequestsInProgress.delete(driverKey);
+  }
+};
+
+const saveDriverWithdrawalRequest = async (req, res) => {
   const driver = await Driver.findById(req.auth.sub);
 
   if (!driver) {
@@ -6315,7 +6365,7 @@ export const createDriverWithdrawalRequest = async (req, res) => {
     String(walletSettings.enable_wallet_transfer_driver ?? '1').trim().toLowerCase(),
   );
   const minimumTransferAmount = Number(wallet.minimumTransferAmount ?? walletSettings.minimum_wallet_amount_for_transfer ?? 0);
-  const amount = Number(req.body?.amount);
+  const amount = Math.round(Number(req.body?.amount) * 100) / 100;
   const paymentMethod = String(req.body?.payment_method || req.body?.paymentMethod || 'bank_transfer').trim().toLowerCase() || 'bank_transfer';
 
   if (!isTransferEnabled) {
@@ -6334,25 +6384,64 @@ export const createDriverWithdrawalRequest = async (req, res) => {
     throw new ApiError(400, "Withdrawal amount cannot exceed current balance");
   }
 
-  const pendingRequest = await WithdrawalRequest.findOne({
-    driver_id: req.auth.sub,
-    amount,
-    status: 'pending',
-  })
-    .sort({ createdAt: -1 })
-    .lean();
+  // Bank details are asked for here, not at registration. They may come with
+  // the request; a bank account needs all three to be paid into.
+  const submittedBankDetails = req.body?.bankDetails;
+  if (submittedBankDetails && typeof submittedBankDetails === "object") {
+    const bankDetails = normalizeDriverBankDetails(
+      {
+        accountHolderName: submittedBankDetails.accountHolderName,
+        accountNumber: submittedBankDetails.accountNumber,
+        ifsc: submittedBankDetails.ifsc,
+      },
+      driver.bankDetails || {},
+    );
+    if (!bankDetails.accountHolderName || !bankDetails.accountNumber || !bankDetails.ifsc) {
+      throw new ApiError(400, "Enter the account holder name, account number and IFSC code");
+    }
+    driver.bankDetails = bankDetails;
+  }
 
-  if (pendingRequest && (Date.now() - new Date(pendingRequest.createdAt).getTime()) < 60 * 1000) {
-    throw new ApiError(409, "A similar withdrawal request was just submitted");
+  if (!hasPayoutAccount(driver)) {
+    throw new ApiError(400, "Add your bank account or UPI details before withdrawing");
+  }
+
+  // One at a time: the balance is only debited on approval, so several pending
+  // requests could together ask for more than the wallet holds.
+  const pendingMessage = "You already have a withdrawal request waiting for approval";
+  if (await WithdrawalRequest.exists({ driver_id: driver._id, status: 'pending' })) {
+    throw new ApiError(409, pendingMessage);
+  }
+
+  if (driver.isModified("bankDetails")) {
+    await driver.save({ validateModifiedOnly: true });
   }
 
   const created = await WithdrawalRequest.create({
     transactionId: `wdr_${Date.now().toString(36)}`,
     driver_id: req.auth.sub,
-    amount: Math.round(amount * 100) / 100,
+    amount,
     payment_method: paymentMethod,
     bank_details_snapshot: serializeDriverBankDetails(driver.bankDetails || {}),
     status: 'pending',
+  });
+
+  // Another server process may have saved one between the check and the save.
+  // Taking this one back means there is never more than one.
+  if (await WithdrawalRequest.exists({ driver_id: driver._id, status: 'pending', _id: { $ne: created._id } })) {
+    await WithdrawalRequest.deleteOne({ _id: created._id });
+    throw new ApiError(409, pendingMessage);
+  }
+
+  emitToAdmins('driver:withdrawal:new', {
+    requestId: String(created._id),
+    transactionId: created.transactionId,
+    driverId: String(driver._id),
+    name: driver.name || '',
+    phone: driver.phone || '',
+    amount: created.amount,
+    paymentMethod,
+    createdAt: new Date().toISOString(),
   });
 
   res.status(201).json({
@@ -7536,7 +7625,7 @@ export const getDriverPaymentQrStatus = async (req, res) => {
 const getGenericVehicleType = (vehicle = {}) => {
   const value = String(vehicle.icon_types || vehicle.name || "").toLowerCase();
 
-  if (value.includes("bike")) {
+  if (value.includes("bike") || value.includes("scooty")) {
     return "bike";
   }
 
@@ -7669,6 +7758,14 @@ export const updateDriverVehicle = async (req, res) => {
     // onboarding is a new signup and is counted as such.
     if (driver.approve === true || driver.profileChangeRequest?.status === "pending") {
       update.profileChangeRequest = buildPendingProfileChange(driver.profileChangeRequest, "vehicle");
+      emitToAdmins('driver:profile_change:new', {
+        driverId: String(driver._id),
+        name: driver.name || '',
+        phone: driver.phone || '',
+        field: 'vehicle',
+        kind: 'vehicle',
+        createdAt: new Date().toISOString(),
+      });
     }
     update.approve = false;
     update.status = "pending";

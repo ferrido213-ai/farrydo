@@ -17,7 +17,7 @@ const HUES = {
   rose: ['244,63,94', '#fb7185'],
   orange: ['249,115,22', '#fb923c'],
   amber: ['245,158,11', '#fbbf24'],
-  yellow: ['234,179,8', '#facc15'],
+  yellow: ['255,112,0', '#ffa04d'], // remapped to the Ferrido orange (adminTheme.css)
   lime: ['132,204,22', '#a3e635'],
   green: ['34,197,94', '#4ade80'],
   emerald: ['16,185,129', '#34d399'],
@@ -25,7 +25,7 @@ const HUES = {
   cyan: ['6,182,212', '#67e8f9'],
   sky: ['14,165,233', '#7dd3fc'],
   blue: ['59,130,246', '#93c5fd'],
-  indigo: ['99,102,241', '#a5b4fc'],
+  indigo: ['59,98,168', '#a9bfe3'], // remapped to the Ferrido navy (adminTheme.css)
   violet: ['139,92,246', '#c4b5fd'],
   purple: ['168,85,247', '#d8b4fe'],
   fuchsia: ['217,70,239', '#f0abfc'],

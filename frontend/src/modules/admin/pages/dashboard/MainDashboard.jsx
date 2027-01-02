@@ -45,11 +45,12 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { GoogleMap, MarkerF } from '@react-google-maps/api';
 import { adminService } from '../../services/adminService';
+import { useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 import { BACKEND_LABEL } from '../../../../shared/api/runtimeConfig';
 import { GOOGLE_MAPS_API_KEY, HAS_VALID_GOOGLE_MAPS_KEY, INDIA_CENTER, useBaseGoogleMapsLoader } from '../../utils/googleMaps';
 
 const currency = (value) => Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 0 });
-const DASHBOARD_REFRESH_INTERVAL_MS = 60000;
+const DASHBOARD_REFRESH_INTERVAL_MS = 30000;
 
 const MainDashboard = () => {
   const navigate = useNavigate();
@@ -86,9 +87,12 @@ const MainDashboard = () => {
 
   useEffect(() => {
     fetchData();
-    const interval = setInterval(() => fetchData(true), DASHBOARD_REFRESH_INTERVAL_MS);
-    return () => clearInterval(interval);
   }, []);
+
+  useAdminAutoRefresh(() => fetchData(true), {
+    topics: ['*'],
+    intervalMs: DASHBOARD_REFRESH_INTERVAL_MS,
+  });
 
   // Backend Mapped Variables
   const totalUsers = dashboard?.totalUsers || 0;
@@ -178,7 +182,7 @@ const MainDashboard = () => {
     return [
       { label: 'Completed', value: completed, color: '#22C55E', percent: Math.round((completed / total) * 100) },
       { label: 'Cancelled', value: cancelled, color: '#EF4444', percent: Math.round((cancelled / total) * 100) },
-      { label: 'Pending', value: pending, color: '#FFC400', percent: Math.round((pending / total) * 100) }
+      { label: 'Pending', value: pending, color: '#FF7000', percent: Math.round((pending / total) * 100) }
     ];
   }, [todayTrips]);
 
@@ -243,19 +247,19 @@ const MainDashboard = () => {
           </div>
         )}
 
-        {/* 1. LIVE PLATFORM OVERVIEW (10 KPI Cards) */}
+        {/* 1. LIVE PLATFORM OVERVIEW (10 KPI Cards), in the Ferrido navy and orange */}
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {[
-            { label: "Total Customers", value: totalUsers, icon: Users, cardBg: "!bg-violet-500" },
-            { label: "Total Drivers", value: totalDrivers, icon: Car, cardBg: "!bg-sky-500" },
-            { label: "Approved Drivers", value: approvedDrivers, icon: UserCheck, cardBg: "!bg-emerald-500" },
-            { label: "Vendors", value: totalOwners, icon: Building2, cardBg: "!bg-rose-500" },
-            { label: "Online Customers", value: live.onlineCustomers ?? 0, icon: Sparkles, cardBg: "!bg-orange-500" },
-            { label: "Ongoing Trips", value: live.ongoingTrips ?? 0, icon: Activity, cardBg: "!bg-blue-500" },
-            { label: "Today's Revenue", value: `₹${currency(todayEarnings.total)}`, icon: IndianRupee, cardBg: "!bg-emerald-500" },
-            { label: "Online Drivers", value: live.onlineDrivers ?? 0, icon: Server, cardBg: "!bg-violet-500" },
-            { label: "Fleet Utilization", value: `${fleetUtilization}%`, icon: TrendingUp, cardBg: "!bg-teal-500" },
-            { label: "Pending Approvals", value: live.pendingApprovals ?? 0, icon: Clock, cardBg: "!bg-red-500" }
+            { label: "Total Customers", value: totalUsers, icon: Users, cardBg: "!bg-[#001B49]" },
+            { label: "Total Drivers", value: totalDrivers, icon: Car, cardBg: "!bg-[#E86400]" },
+            { label: "Approved Drivers", value: approvedDrivers, icon: UserCheck, cardBg: "!bg-[#002B60]" },
+            { label: "Vendors", value: totalOwners, icon: Building2, cardBg: "!bg-[#FF7000]" },
+            { label: "Online Customers", value: live.onlineCustomers ?? 0, icon: Sparkles, cardBg: "!bg-[#001B49]" },
+            { label: "Ongoing Trips", value: live.ongoingTrips ?? 0, icon: Activity, cardBg: "!bg-[#E86400]" },
+            { label: "Today's Revenue", value: `₹${currency(todayEarnings.total)}`, icon: IndianRupee, cardBg: "!bg-[#002B60]" },
+            { label: "Online Drivers", value: live.onlineDrivers ?? 0, icon: Server, cardBg: "!bg-[#FF7000]" },
+            { label: "Fleet Utilization", value: `${fleetUtilization}%`, icon: TrendingUp, cardBg: "!bg-[#001B49]" },
+            { label: "Pending Approvals", value: live.pendingApprovals ?? 0, icon: Clock, cardBg: "!bg-[#E86400]" }
           ].map((kpi, idx) => (
             <div key={idx} className={`admin-card !p-4 border-none !text-white hover:scale-[1.02] transition-transform shadow-lg ${kpi.cardBg}`}>
               <div className="flex items-center justify-between mb-2">
@@ -264,7 +268,7 @@ const MainDashboard = () => {
                   <kpi.icon size={16} strokeWidth={2.5} />
                 </div>
               </div>
-              <h4 className="text-xl font-black tracking-tight mt-1">{isLoading ? '...' : kpi.value}</h4>
+              <h4 className="admin-kpi-value text-xl font-black tracking-tight mt-1">{isLoading ? '...' : kpi.value}</h4>
             </div>
           ))}
         </div>
@@ -277,15 +281,15 @@ const MainDashboard = () => {
             <div>
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
-                  <h3 className="text-xs text-[#0B1220] uppercase tracking-wider font-bold">Revenue Analytics</h3>
-                  <div className="h-1.5 w-1.5 rounded-full bg-[#FFC400]" />
+                  <h3 className="text-xs text-[#001B49] uppercase tracking-wider font-bold">Revenue Analytics</h3>
+                  <div className="h-1.5 w-1.5 rounded-full bg-[#FF7000]" />
                 </div>
                 <div className="flex gap-1">
                   {['Today', 'Week', 'Month', 'Year'].map((tab) => (
                     <button
                       key={tab}
                       onClick={() => setTimeframe(tab)}
-                      className={`text-[9px] font-bold px-2 py-0.5 rounded border transition-all ${timeframe === tab ? 'bg-[#FFC400] text-[#0B1220] border-[#FFC400]' : 'bg-transparent text-[#64748B] border-[#E5E7EB]'}`}
+                      className={`text-[9px] font-bold px-2 py-0.5 rounded border transition-all ${timeframe === tab ? 'bg-[#FF7000] text-[#001B49] border-[#FF7000]' : 'bg-transparent text-[#64748B] border-[#E5E7EB]'}`}
                     >
                       {tab}
                     </button>
@@ -298,19 +302,19 @@ const MainDashboard = () => {
             <div className="grid grid-cols-3 gap-2 my-3">
               <div className="bg-slate-50 border border-slate-100 rounded-lg p-2 text-center">
                 <span className="text-[8px] text-[#64748B] block uppercase">Revenue</span>
-                <span className="text-xs font-bold text-[#0B1220] block mt-0.5">
+                <span className="text-xs font-bold text-[#001B49] block mt-0.5">
                   ₹{currency(timeframe === 'Today' ? todayEarnings.total : overallEarnings.total)}
                 </span>
               </div>
               <div className="bg-slate-50 border border-slate-100 rounded-lg p-2 text-center">
-                <span className="text-[8px] text-[#64748B] block uppercase font-bold text-[#FFC400]">Commission</span>
-                <span className="text-xs font-bold text-[#0B1220] block mt-0.5">
+                <span className="text-[8px] text-[#64748B] block uppercase font-bold text-[#FF7000]">Commission</span>
+                <span className="text-xs font-bold text-[#001B49] block mt-0.5">
                   ₹{currency(timeframe === 'Today' ? todayEarnings.admin_commission : overallEarnings.admin_commission)}
                 </span>
               </div>
               <div className="bg-slate-50 border border-slate-100 rounded-lg p-2 text-center">
                 <span className="text-[8px] text-[#64748B] block uppercase">Trips</span>
-                <span className="text-xs font-bold text-[#0B1220] block mt-0.5">
+                <span className="text-xs font-bold text-[#001B49] block mt-0.5">
                   {timeframe === 'Today' ? todayTrips.total : overallTrips.total}
                 </span>
               </div>
@@ -319,23 +323,23 @@ const MainDashboard = () => {
             {/* Interactive SVG Area Chart */}
             {revenueChartData.length === 0 ? (
               <div className="h-[150px] flex flex-col items-center justify-center border border-dashed border-[#E5E7EB] rounded-2xl bg-slate-50/50 p-4 my-2 text-center">
-                <p className="text-sm font-semibold text-[#0B1220] whitespace-normal">No historical data available</p>
+                <p className="text-sm font-semibold text-[#001B49] whitespace-normal">No historical data available</p>
                 <p className="text-[10px] text-[#64748B] mt-1 whitespace-normal">Transaction growth telemetry will automatically sync here.</p>
               </div>
             ) : (
               <>
                 <div className="relative pt-2">
                   <svg viewBox={`0 0 ${chartWidth} ${chartHeight}`} className="w-full overflow-visible">
-                    <path d={areaPath} fill="rgba(255, 196, 0, 0.05)" />
-                    <path d={linePath} fill="none" stroke="#FFC400" strokeWidth="2.5" />
+                    <path d={areaPath} fill="rgba(255, 112, 0, 0.05)" />
+                    <path d={linePath} fill="none" stroke="#FF7000" strokeWidth="2.5" />
                     {revenuePoints.map((pt, idx) => (
                       <circle
                         key={idx}
                         cx={pt.x}
                         cy={pt.y}
                         r={hoveredRevenueIndex === idx ? 6 : 4}
-                        fill={hoveredRevenueIndex === idx ? '#FFC400' : '#FFFFFF'}
-                        stroke="#FFC400"
+                        fill={hoveredRevenueIndex === idx ? '#FF7000' : '#FFFFFF'}
+                        stroke="#FF7000"
                         strokeWidth="2"
                         className="cursor-pointer"
                         onMouseEnter={() => setHoveredRevenueIndex(idx)}
@@ -371,13 +375,13 @@ const MainDashboard = () => {
           {/* 3. Booking Analytics & Distribution */}
           <div className="admin-card flex flex-col justify-between hover:shadow-md transition-shadow">
             <div>
-              <h3 className="text-xs text-[#0B1220] uppercase tracking-wider mb-1 font-bold">Booking Analytics</h3>
+              <h3 className="text-xs text-[#001B49] uppercase tracking-wider mb-1 font-bold">Booking Analytics</h3>
               <p className="text-[11px] text-[#64748B] mb-3">Trips distribution today.</p>
             </div>
 
             {bookingDonutData.length === 0 ? (
               <div className="h-[150px] flex flex-col items-center justify-center border border-dashed border-[#E5E7EB] rounded-2xl bg-slate-50/50 p-4 my-2 text-center">
-                <p className="text-sm font-semibold text-[#0B1220] whitespace-normal">No historical data available</p>
+                <p className="text-sm font-semibold text-[#001B49] whitespace-normal">No historical data available</p>
                 <p className="text-[10px] text-[#64748B] mt-1 whitespace-normal">Daily booking records and trip statistics will populate here.</p>
               </div>
             ) : (
@@ -406,7 +410,7 @@ const MainDashboard = () => {
                     <span className="text-[8px] text-[#64748B] uppercase block">
                       {hoveredDonutSegment ? hoveredDonutSegment.label : 'Trips'}
                     </span>
-                    <span className="text-sm font-bold text-[#0B1220] block mt-0.5">
+                    <span className="text-sm font-bold text-[#001B49] block mt-0.5">
                       {hoveredDonutSegment ? `${hoveredDonutSegment.percent}%` : todayTrips.total || 0}
                     </span>
                   </div>
@@ -419,7 +423,7 @@ const MainDashboard = () => {
                         <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: seg.color }} />
                         <span>{seg.label}</span>
                       </div>
-                      <span className="font-semibold text-[#0B1220]">{seg.value} ({seg.percent}%)</span>
+                      <span className="font-semibold text-[#001B49]">{seg.value} ({seg.percent}%)</span>
                     </div>
                   ))}
                 </div>
@@ -430,7 +434,7 @@ const MainDashboard = () => {
           {/* 16. Platform Health Diagnostics */}
           <div className="admin-card flex flex-col justify-between hover:shadow-md transition-shadow">
             <div>
-              <h3 className="text-xs text-[#0B1220] uppercase tracking-wider mb-1 font-bold">Platform Diagnostic Health</h3>
+              <h3 className="text-xs text-[#001B49] uppercase tracking-wider mb-1 font-bold">Platform Diagnostic Health</h3>
               <p className="text-[11px] text-[#64748B] mb-3">Real-time gateway status checks.</p>
             </div>
 
@@ -460,8 +464,8 @@ const MainDashboard = () => {
           {/* Driver & Vendor Performance Leaderboard */}
           <div className="admin-card flex flex-col justify-between hover:shadow-md transition-shadow">
             <div>
-              <h3 className="text-xs text-[#0B1220] uppercase tracking-wider mb-3 flex items-center gap-1 font-bold">
-                <Award size={14} className="text-[#FFC400]" />
+              <h3 className="text-xs text-[#001B49] uppercase tracking-wider mb-3 flex items-center gap-1 font-bold">
+                <Award size={14} className="text-[#FF7000]" />
                 <span>Performance Leaderboard</span>
               </h3>
               
@@ -472,18 +476,18 @@ const MainDashboard = () => {
                 {topDrivers.map((lead, i) => (
                   <div key={i} className="flex items-center justify-between text-xs pb-2 border-b border-[#F1F5F9] last:border-0 last:pb-0">
                     <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-full bg-slate-50 flex items-center justify-center font-bold text-[10px] text-[#0B1220] border">
+                      <div className="w-6 h-6 rounded-full bg-slate-50 flex items-center justify-center font-bold text-[10px] text-[#001B49] border">
                         {i + 1}
                       </div>
                       <div>
-                        <span className="font-semibold block text-[#0B1220]">{lead.name}</span>
+                        <span className="font-semibold block text-[#001B49]">{lead.name}</span>
                         <span className="text-[9px] text-slate-400 block mt-0.5">
                           {Number(lead.rating) > 0 ? `Rating: ${Number(lead.rating).toFixed(2)} ⭐` : 'Not rated yet'}
                           {lead.online ? ' · online' : ''}
                         </span>
                       </div>
                     </div>
-                    <span className="font-bold text-[#0B1220]">{lead.trips} trips</span>
+                    <span className="font-bold text-[#001B49]">{lead.trips} trips</span>
                   </div>
                 ))}
               </div>
@@ -494,7 +498,7 @@ const MainDashboard = () => {
           <div className="admin-card flex flex-col justify-between hover:shadow-md transition-shadow relative overflow-hidden">
             <div>
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs text-[#0B1220] uppercase tracking-wider flex items-center gap-1.5 font-bold">
+                <h3 className="text-xs text-[#001B49] uppercase tracking-wider flex items-center gap-1.5 font-bold">
                   <Shield size={14} className="text-rose-500" />
                   <span>SOS Response Center</span>
                 </h3>
@@ -512,7 +516,7 @@ const MainDashboard = () => {
                 </div>
                 <div className="w-[1px] h-10 bg-[#E5E7EB]" />
                 <div className="text-center">
-                  <span className="text-3xl font-bold text-[#0B1220] block leading-none">{sos.resolved || 0}</span>
+                  <span className="text-3xl font-bold text-[#001B49] block leading-none">{sos.resolved || 0}</span>
                   <span className="text-[9px] text-[#64748B] block mt-1.5 uppercase font-medium">Resolved Signals</span>
                 </div>
               </div>
@@ -520,11 +524,11 @@ const MainDashboard = () => {
               <div className="bg-slate-50 border border-slate-100 rounded-lg p-2.5 space-y-2 text-[10px] text-slate-600 mt-2">
                 <div className="flex justify-between">
                   <span>Support tickets open:</span>
-                  <span className="font-bold text-[#0B1220]">{notifiedSos.total || 0}</span>
+                  <span className="font-bold text-[#001B49]">{notifiedSos.total || 0}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Of those, assigned:</span>
-                  <span className="font-bold text-[#0B1220]">{notifiedSos.assigned || 0}</span>
+                  <span className="font-bold text-[#001B49]">{notifiedSos.assigned || 0}</span>
                 </div>
               </div>
             </div>
@@ -543,7 +547,7 @@ const MainDashboard = () => {
             <div>
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-xs !text-white uppercase tracking-wider flex items-center gap-1.5 font-bold">
-                  <Sparkles size={14} className="text-[#FFC400]" />
+                  <Sparkles size={14} className="text-[#FF7000]" />
                   <span>Right Now</span>
                 </h3>
                 <span className="text-[8px] bg-slate-800 text-slate-300 font-bold px-1.5 py-0.5 rounded border border-slate-700">
@@ -578,8 +582,8 @@ const MainDashboard = () => {
 
         {/* GOOGLE MAPS DISTRIBUTION & DEMAND */}
         <div className="admin-card">
-          <h3 className="text-xs text-[#0B1220] uppercase tracking-wider mb-2 flex items-center gap-1.5 font-bold">
-            <MapPin size={14} className="text-[#FFC400]" />
+          <h3 className="text-xs text-[#001B49] uppercase tracking-wider mb-2 flex items-center gap-1.5 font-bold">
+            <MapPin size={14} className="text-[#FF7000]" />
             <span>Operational Demand Distribution</span>
           </h3>
           <p className="text-[11px] text-[#64748B] mb-4">
@@ -632,7 +636,7 @@ const MainDashboard = () => {
               </GoogleMap>
             ) : (
               <div className="text-center text-xs text-[#64748B] flex flex-col items-center gap-2">
-                <Loader2 size={24} className="animate-spin text-[#0B1220]" />
+                <Loader2 size={24} className="animate-spin text-[#001B49]" />
                 <span>Loading Google Maps Services...</span>
               </div>
             )}

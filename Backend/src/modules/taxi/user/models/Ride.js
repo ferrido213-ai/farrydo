@@ -234,6 +234,27 @@ const rideSchema = new mongoose.Schema(
         url: { type: String, default: '' },
         at: { type: Date, default: null },
       },
+      /// Extra pickup stops for a multi-pickup parcel. The driver collects from
+      /// the main pickup (pickupLocation) and then each of these in order,
+      /// before the single drop. Pricing adds their route distance plus a flat
+      /// per-extra-pickup fee.
+      additionalPickups: {
+        type: [
+          {
+            lat: { type: Number },
+            lng: { type: Number },
+            address: { type: String, default: '' },
+            contactName: { type: String, default: '' },
+            contactMobile: { type: String, default: '' },
+            note: { type: String, default: '' },
+            pickupProof: {
+              url: { type: String, default: '' },
+              at: { type: Date, default: null },
+            },
+          },
+        ],
+        default: [],
+      },
     },
     scheduledAt: {
       type: Date,
@@ -286,6 +307,13 @@ const rideSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: 0,
+    },
+    // Per-ride rider cashback snapshot, written once when the cashback is
+    // credited on completion (see rewards cashback service). Null = none.
+    cashbackEarned: {
+      amount: { type: Number, default: 0 },
+      percent: { type: Number, default: 0 },
+      creditedAt: { type: Date, default: null },
     },
     // Parcel waiting at pickup: minutes the driver waited beyond the free
     // window, and what that added to the fare. Stored so a receipt can show the

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, Eye, FileSearch, MoreHorizontal, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { ADMIN_TOPICS, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 
 const BASE = () => `${globalThis.__LEGACY_BACKEND_ORIGIN__}/api/v1/admin/wallet/drivers/negative-balance`;
 
@@ -15,8 +16,8 @@ const NegativeBalanceDrivers = () => {
   const [summary, setSummary] = useState({ total_outstanding: 0 });
   const [loading, setLoading] = useState(true);
 
-  const fetchRows = async ({ nextPage = page, nextLimit = itemsPerPage, nextSearch = searchTerm } = {}) => {
-    setLoading(true);
+  const fetchRows = async ({ nextPage = page, nextLimit = itemsPerPage, nextSearch = searchTerm, silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const token = localStorage.getItem('adminToken');
       const params = new URLSearchParams({
@@ -36,9 +37,14 @@ const NegativeBalanceDrivers = () => {
         setSummary(data.data?.summary || { total_outstanding: 0 });
       }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
+
+  useAdminAutoRefresh(() => fetchRows({ silent: true }), {
+    topics: [ADMIN_TOPICS.drivers, ADMIN_TOPICS.withdrawals],
+    intervalMs: 30000,
+  });
 
   useEffect(() => {
     fetchRows({ nextPage: 1, nextLimit: itemsPerPage, nextSearch: searchTerm });

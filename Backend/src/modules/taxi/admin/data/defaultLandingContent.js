@@ -69,18 +69,18 @@ export const defaultLandingContent = {
   ],
 
   contact: {
-    email: 'zicabofficial@gmail.com',
-    whatsapp: '918904343123',
-    whatsappDisplay: '+91 8904343123',
+    email: 'ferrido213@gmail.com',
+    whatsapp: '917621818925',
+    whatsappDisplay: '+91 76218 18925',
     // No toll-free line yet. Every "call us" link dials this field, so it holds
     // the business number; tollFreeLive stays false, which keeps the toll-free
     // IVR banner on the contact page hidden until a real line exists.
-    tollFree: '+91 8904343123',
+    tollFree: '+91 76218 18925',
     tollFreeLive: false,
-    address: 'Office No 13, Grand Majestic Mall, Gandhinagar, Bengaluru - 560009',
-    addressShort: 'Office No 13, Grand Majestic Mall, Gandhinagar, Bengaluru',
+    address: '42, 43 Ramdev Nagar Soc., Opp. Mansarovar School, Punagam, Surat, Gujarat - 395011',
+    addressShort: '42, 43 Ramdev Nagar Soc., Punagam, Surat 395011',
     mapsUrl:
-      'https://www.google.com/maps/search/?api=1&query=Grand+Majestic+Mall+Gandhinagar+Bengaluru',
+      'https://www.google.com/maps/search/?api=1&query=Ramdev+Nagar+Society+Opp+Mansarovar+School+Punagam+Surat+395011',
   },
 
   // Logo, wordmark and app-store links. The store badges were non-clickable
@@ -153,7 +153,7 @@ export const defaultLandingContent = {
     foundersTag: 'Leadership',
     foundersHeading: 'Meet the Founder',
     founders: [
-      { name: 'Shamsher Mohammed', role: 'Founder & CEO', photo: '', bio: '', linkedin: '' },
+      { name: 'Abhishek Sojitra', role: 'Founder & CEO', photo: '', bio: '', linkedin: '' },
     ],
     pillarsHeading: 'The Pillars of Ferrido',
     pillars: [

@@ -394,7 +394,8 @@ const findDriversForZone = async ({
       ...(strictZoneOnly ? {} : buildGeoNearFilter('location', coordinates, effectiveMaxDistance)),
     })
       .limit(limit)
-      .select(selectedFields),
+      .select(selectedFields)
+      .lean(),
     Driver.find({
       ...commonFilters,
       'routeBooking.enabled': true,
@@ -403,7 +404,8 @@ const findDriversForZone = async ({
       ...(strictZoneOnly ? {} : buildGeoNearFilter('routeBooking.anchorLocation', coordinates, effectiveMaxDistance)),
     })
       .limit(limit)
-      .select(selectedFields),
+      .select(selectedFields)
+      .lean(),
   ]);
 
   return sortDriversByDispatchAnchorDistance(

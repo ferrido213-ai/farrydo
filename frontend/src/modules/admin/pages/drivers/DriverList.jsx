@@ -21,6 +21,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { adminService } from '../../services/adminService';
+import { ADMIN_TOPICS, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 import { AnimatePresence } from 'framer-motion';
 
 const ACTION_MENU_WIDTH = 220;
@@ -42,9 +43,11 @@ const DriverList = ({ mode = 'approved' }) => {
   const [paginator, setPaginator] = useState(null);
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
-  const fetchDrivers = async ({ nextPage = page, nextLimit = itemsPerPage, nextSearch = searchTerm } = {}) => {
-    setIsLoading(true);
-    setError('');
+  const fetchDrivers = async ({ nextPage = page, nextLimit = itemsPerPage, nextSearch = searchTerm, silent = false } = {}) => {
+    if (!silent) {
+      setIsLoading(true);
+      setError('');
+    }
     try {
       const responseData = await adminService.getDrivers(nextPage, nextLimit, {
         ...(mode === 'active' ? { isOnline: true } : { approve: true }),
@@ -70,19 +73,25 @@ const DriverList = ({ mode = 'approved' }) => {
           onlineSelfieImage: d.online_selfie_image || '',
           onlineSelfieCapturedAt: d.online_selfie_captured_at || null,
           registeredAt: d.createdAt || null,
+          walletBalance: Number(d.wallet_balance ?? d.wallet?.balance ?? 0),
           status: mode === 'active' ? 'Online' : (d.approve ? 'Approved' : (d.status || 'Approved')),
         }));
         setDrivers(approved);
         setPaginator(responseData.data?.paginator || null);
-      } else {
+      } else if (!silent) {
         setError(responseData.message || 'Failed to fetch drivers');
       }
     } catch (err) {
-      setError(err.message || 'Network error occurred.');
+      if (!silent) setError(err.message || 'Network error occurred.');
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   };
+
+  useAdminAutoRefresh(() => fetchDrivers({ silent: true }), {
+    topics: [ADMIN_TOPICS.drivers],
+    intervalMs: 30000,
+  });
 
   useEffect(() => {
     fetchDrivers({ nextPage: 1, nextLimit: itemsPerPage, nextSearch: searchTerm });
@@ -385,11 +394,11 @@ const DriverList = ({ mode = 'approved' }) => {
                     <td className="px-3 py-1.5 text-right">
                       <button
                         onClick={() => navigate(`/admin/drivers/${driver.id}?tab=Payment History`)}
-                        className="inline-flex items-center gap-1 font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded text-[11px] transition-colors"
+                        className={`inline-flex items-center gap-1 font-semibold border px-2 py-0.5 rounded text-[11px] transition-colors ${driver.walletBalance < 0 ? 'text-rose-700 bg-rose-50 hover:bg-rose-100 border-rose-200' : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200'}`}
                         title="Manage Driver Wallet"
                       >
-                        <Wallet size={11} className="text-emerald-600" />
-                        ₹{Number(driver.wallet_balance ?? driver.wallet?.balance ?? 0).toFixed(2)}
+                        <Wallet size={11} />
+                        {driver.walletBalance < 0 ? '-' : ''}₹{Math.abs(driver.walletBalance).toFixed(2)}
                       </button>
                     </td>
                     <td className="px-3 py-1.5 text-right">

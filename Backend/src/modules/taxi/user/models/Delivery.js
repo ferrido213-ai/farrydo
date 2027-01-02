@@ -171,6 +171,25 @@ const deliverySchema = new mongoose.Schema(
         url: { type: String, default: '' },
         at: { type: Date, default: null },
       },
+      /// Extra pickup stops for a multi-pickup parcel (collected in order before
+      /// the drop). The main pickup stays in pickupLocation/pickupAddress.
+      additionalPickups: {
+        type: [
+          {
+            lat: { type: Number },
+            lng: { type: Number },
+            address: { type: String, default: '' },
+            contactName: { type: String, default: '' },
+            contactMobile: { type: String, default: '' },
+            note: { type: String, default: '' },
+            pickupProof: {
+              url: { type: String, default: '' },
+              at: { type: Date, default: null },
+            },
+          },
+        ],
+        default: [],
+      },
     },
     waitingMinutes: {
       type: Number,

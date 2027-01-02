@@ -6,7 +6,7 @@ import {
 } from "../controllers/driverSubscriptionController.js";
 import { asyncHandler } from "../../../../utils/asyncHandler.js";
 import { authenticate } from "../../middlewares/authMiddleware.js";
-import { getPendingRideOffers } from "../controllers/rideOfferController.js";
+import { getPendingRideOffers, rejectRideOffer } from "../controllers/rideOfferController.js";
 import {
   loginRateLimit,
   otpSendRateLimit,
@@ -126,6 +126,12 @@ import {
   savePoolingOnboardingDetailsRequest,
   uploadPoolingOnboardingImageRequest,
 } from "../controllers/driverController.js";
+import {
+  getVehicleDocumentTemplates,
+  getMyVehicles,
+  addMyVehicle,
+  switchActiveVehicle,
+} from "../controllers/driverVehicleController.js";
 import { triggerDriverSosAlert } from '../../safety/controllers/safetyController.js';
 import { listActiveSurges } from '../../services/surgeService.js';
 import { Driver } from '../models/Driver.js';
@@ -174,6 +180,11 @@ driverRouter.get(
   "/ride-offers",
   authenticate(["driver"]),
   asyncHandler(getPendingRideOffers),
+);
+driverRouter.post(
+  "/ride-offers/:rideId/reject",
+  authenticate(["driver"]),
+  rejectRideOffer,
 );
 driverRouter.get(
   "/me",
@@ -413,6 +424,10 @@ driverRouter.patch(
   authenticate(["driver"]),
   asyncHandler(updateDriverVehicle),
 );
+driverRouter.get("/vehicle-documents", authenticate(["driver"]), asyncHandler(getVehicleDocumentTemplates));
+driverRouter.get("/vehicles", authenticate(["driver"]), asyncHandler(getMyVehicles));
+driverRouter.post("/vehicles", authenticate(["driver"]), asyncHandler(addMyVehicle));
+driverRouter.patch("/active-vehicle", authenticate(["driver"]), asyncHandler(switchActiveVehicle));
 driverRouter.get("/approval-status", asyncHandler(getDriverApprovalStatus));
 driverRouter.get(
   "/fleet/dashboard",

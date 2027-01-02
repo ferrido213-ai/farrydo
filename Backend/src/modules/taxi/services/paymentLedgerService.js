@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { Ride } from '../user/models/Ride.js';
 import { UserWallet } from '../user/models/UserWallet.js';
 import { User } from '../user/models/User.js';
+import { UserSubscription } from '../user/models/UserSubscription.js';
 import { DriverSubscription } from '../driver/models/DriverSubscription.js';
 import { WalletTransaction } from '../driver/models/WalletTransaction.js';
 // Registered here because rows populate driverId, whether or not the rest of
@@ -307,6 +308,46 @@ export const listPayments = async ({ kind = '', method = '', vehicle_type_id: ve
     limit: pageSize,
     from: start.toISOString(),
     to: end.toISOString(),
+  };
+};
+
+/**
+ * The latest payments drivers and customers made, for the admin bell. Unlike
+ * the Payments page it leaves out money not received yet and rides a
+ * subscription covered (nothing was paid), and adds the passes customers buy.
+ */
+export const listRecentPayments = async ({ days = 7, limit = 20 } = {}) => {
+  const to = new Date();
+  const from = new Date(to.getTime() - days * 864e5);
+  const [batches, customerPasses] = await Promise.all([
+    Promise.all(Object.values(SOURCES).map((source) => source({ from, to }))),
+    UserSubscription.find({ purchasedAt: { $gte: from, $lte: to }, amount: { $gt: 0 } })
+      .populate('userId', 'name phone')
+      .lean(),
+  ]);
+
+  const rows = [
+    ...batches.flat()
+      .filter((row) => row.status === 'paid' && row.method !== 'subscription' && row.amount > 0)
+      .map((row) => ({ ...row, kind_label: KIND_LABELS[row.kind] })),
+    ...customerPasses.map((row) => ({
+      id: `customer_subscription:${row._id}`,
+      kind: 'customer_subscription',
+      kind_label: 'Customer subscription',
+      date: row.purchasedAt,
+      amount: Number(row.amount || 0),
+      method: 'wallet',
+      payer: person(row.userId, 'rider'),
+    })),
+  ];
+
+  return {
+    results: rows
+      .sort((a, b) => new Date(b.date) - new Date(a.date))
+      .slice(0, Math.min(50, Math.max(1, Number(limit) || 20)))
+      .map(({ id, kind, kind_label, date, amount, method, payer }) => ({
+        id, kind, kind_label, date, amount, method, method_label: METHOD_LABELS[method] || titleCase(method), payer,
+      })),
   };
 };
 

@@ -64,7 +64,7 @@ const VerifyOTP = () => {
   const [showPermissions, setShowPermissions] = useState(false);
   const [permissionStep, setPermissionStep] = useState('location');
 
-  const appName = settings.general?.app_name || 'Appzeto 24';
+  const appName = settings.general?.app_name || 'Ferrido';
   const appLogo = settings.general?.logo || settings.customization?.logo || settings.general?.favicon || '';
 
   useEffect(() => {
@@ -173,6 +173,8 @@ const VerifyOTP = () => {
         notifyAuthReady();
         syncPushTokens();
         sessionStorage.removeItem(PENDING_OTP_PHONE_KEY);
+        // An existing rider who tapped Register is simply signed in.
+        sessionStorage.removeItem('pendingUserSignupProfile');
 
         // Successful login for existing user triggers permissions flow
         setTimeout(() => setShowPermissions(true), 800);

@@ -1,4 +1,4 @@
-import { Route } from 'react-router-dom';
+import { Navigate, Route } from 'react-router-dom';
 import UserProtectedRoute, { UserHomeRoute } from '../guards/UserProtectedRoute';
 import landingRoutes from '../modules/landing/landingRoutes';
 import RideComplete from '../modules/user/pages/ride/RideComplete';
@@ -25,7 +25,6 @@ import {
   IntercityHome,
   IntercityVehicle,
   LegalPage,
-  LinksPage,
   Login,
   Onboarding,
   ParcelSearchingDriver,
@@ -81,7 +80,8 @@ const publicRoutes = (
     <Route path="/faq" element={<FaqPage />} />
     <Route path="/blog" element={<BlogPage />} />
     <Route path="/careers" element={<CareersPage />} />
-    <Route path="/links" element={<LinksPage />} />
+    {/* Hidden until Ferrido has its own app and social links; the page still lists another brand's. */}
+    <Route path="/links" element={<Navigate to="/" replace />} />
     <Route path="/terms" element={<LegalPage />} />
     <Route path="/terms-and-conditions" element={<LegalPage />} />
     <Route path="/privacy" element={<LegalPage />} />

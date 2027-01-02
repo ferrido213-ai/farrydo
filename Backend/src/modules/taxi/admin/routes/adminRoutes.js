@@ -118,6 +118,11 @@ import {
   getDeletedDrivers,
   getDriverDeletionRequests,
   getDriverProfileChangeCount,
+  getSidebarCounts,
+  getDriverRegistrationCount,
+  getPendingDriverWithdrawalCount,
+  getDriverActivityFeed,
+  reviewDriverVehicle,
   getFirebaseSettings,
   getGoodsTypes,
   getIntercityTrips,
@@ -182,6 +187,7 @@ import {
   saveAdminLandingContent,
   getRideRequests,
   getPayments,
+  getRecentPayments,
   getPaymentSubscribers,
   getDriverSubscriptionAnalytics,
   getPaymentInvoice,
@@ -325,6 +331,10 @@ adminRouter.post('/admin/drivers/bulk-import', bulkImportDrivers);
 adminRouter.get('/admin/drivers/deleted', authenticate(['admin']), getDeletedDrivers);
 adminRouter.get('/admin/drivers/delete-requests', authenticate(['admin']), getDriverDeletionRequests);
 adminRouter.get('/admin/drivers/profile-change-requests/count', authenticate(['admin']), getDriverProfileChangeCount);
+adminRouter.get('/admin/sidebar-counts', authenticate(['admin']), getSidebarCounts);
+adminRouter.get('/admin/drivers/registrations/pending/count', authenticate(['admin']), getDriverRegistrationCount);
+adminRouter.get('/admin/drivers/activity-feed', authenticate(['admin']), getDriverActivityFeed);
+adminRouter.patch('/admin/drivers/:id/vehicles/:vehicleId', authenticate(['admin']), reviewDriverVehicle);
 adminRouter.patch('/admin/drivers/delete-requests/:id/approve', authenticate(['admin']), approveDriverDeletionRequest);
 adminRouter.patch('/admin/drivers/delete-requests/:id/reject', authenticate(['admin']), rejectDriverDeletionRequest);
 adminRouter.patch('/admin/drivers/deleted/:id/restore', authenticate(['admin']), restoreDeletedDriver);
@@ -345,6 +355,7 @@ adminRouter.post('/admin/wallet/owners/:id/adjust', adjustOwnerWallet);
 adminRouter.get('/admin/wallet/owners/:id/history', listOwnerWalletHistory);
 
 adminRouter.get('/admin/wallet/drivers/negative-balance', authenticate(['admin']), getNegativeBalanceDrivers);
+adminRouter.get('/admin/wallet/drivers/withdrawals/pending/count', authenticate(['admin']), getPendingDriverWithdrawalCount);
 adminRouter.get('/admin/wallet/drivers/withdrawals', authenticate(['admin']), getDriverWithdrawalSummaries);
 adminRouter.get('/admin/wallet/drivers/withdrawals/request/:requestId', authenticate(['admin']), getDriverWithdrawalContextByRequestId);
 adminRouter.get('/admin/wallet/drivers/:id/withdrawals', authenticate(['admin']), getDriverWithdrawals);
@@ -489,6 +500,7 @@ adminRouter.get('/admin/ongoing-rides', getOngoingRides);
 adminRouter.get('/admin/ride-requests', getRideRequests);
 // One ledger of every payment, and an invoice PDF for each.
 adminRouter.get('/admin/payments', getPayments);
+adminRouter.get('/admin/payments/recent', getRecentPayments);
 // Toll plazas and per-vehicle toll prices for outstation trips.
 adminRouter.get('/admin/tolls', listTollPlazas);
 adminRouter.get('/admin/tolls/preview', previewRouteTolls);

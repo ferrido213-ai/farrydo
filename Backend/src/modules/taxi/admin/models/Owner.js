@@ -124,6 +124,18 @@ const ownerSchema = new mongoose.Schema(
       default: null,
       trim: true,
     },
+    // What Ferrido takes from rides driven by this owner's drivers, in place of
+    // the driver commission in Set Price. Null means the Set Price one applies.
+    commission_type: {
+      type: Number,
+      enum: [1, 2], // 1 = percentage, 2 = fixed amount
+      default: 1,
+    },
+    commission_value: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
     active: {
       type: Boolean,
       default: true,

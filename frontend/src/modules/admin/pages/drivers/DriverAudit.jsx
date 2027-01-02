@@ -90,7 +90,7 @@ const DriverAudit = () => {
         name: doc.label,
         number: value?.fileName || 'N/A',
         expiry: doc.hasExpiryDate ? 'Not captured' : 'N/A',
-        status: previewUrl ? 'Verified' : 'Pending',
+        status: String(value?.status || '').toLowerCase() === 'approved' ? 'Verified' : 'Pending',
         comment: previewUrl ? `Uploaded under ${doc.templateName}` : 'Missing',
         image: previewUrl,
       };

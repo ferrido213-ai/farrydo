@@ -181,6 +181,21 @@ const withDriverAuthorization = (config = {}) => {
     };
 };
 
+const EMPTY_BANK_FORM = { accountHolderName: '', accountNumber: '', ifsc: '' };
+
+const BANK_FIELDS = [
+    { key: 'accountHolderName', label: 'Account holder name', placeholder: 'Name as in the bank' },
+    { key: 'accountNumber', label: 'Account number', placeholder: 'Enter account number', inputMode: 'numeric' },
+    { key: 'ifsc', label: 'IFSC code', placeholder: 'ABCD0123456' },
+];
+
+const validateBankForm = ({ accountHolderName, accountNumber, ifsc }) => {
+    if (!accountHolderName.trim()) return 'Enter the account holder name.';
+    if (!/^\d{6,20}$/.test(accountNumber.replace(/\s/g, ''))) return 'Account number must be 6 to 20 digits.';
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc.trim().toUpperCase())) return 'Enter a valid IFSC code.';
+    return '';
+};
+
 const DriverWallet = () => {
     const navigate = useNavigate();
     const { settings: appSettings } = useSettings();
@@ -202,6 +217,10 @@ const DriverWallet = () => {
     const [withdrawAmount, setWithdrawAmount] = useState('');
     const [processingWithdraw, setProcessingWithdraw] = useState(false);
     const [withdrawSuccess, setWithdrawSuccess] = useState(false);
+    const [withdrawError, setWithdrawError] = useState('');
+    const [savedBank, setSavedBank] = useState({});
+    const [bankForm, setBankForm] = useState(EMPTY_BANK_FORM);
+    const [editingBank, setEditingBank] = useState(false);
     const [driverProfile, setDriverProfile] = useState({
         salary: 0,
         isOwnerManagedDriver: false,
@@ -231,6 +250,7 @@ const DriverWallet = () => {
             setTransactions(next.transactions);
             setWithdrawalRequests(next.withdrawalRequests);
             setSettings(next.settings);
+            if (profileResponse) setSavedBank(profile.bankDetails || {});
             setDriverProfile({
                 salary: toNumber(profile.salary, 0),
                 isOwnerManagedDriver: isOwnerManagedDriverProfile(profile),
@@ -685,7 +705,27 @@ const DriverWallet = () => {
         }
     };
 
+    const savedPayout = savedBank.accountNumber && savedBank.ifsc
+        ? `Bank account ending ${String(savedBank.accountNumber).slice(-4)}`
+        : savedBank.upiId
+            ? `UPI: ${savedBank.upiId}`
+            : '';
+    const askBankDetails = editingBank || !savedPayout;
+
+    const openWithdraw = () => {
+        setWithdrawError('');
+        setEditingBank(false);
+        setBankForm({
+            accountHolderName: savedBank.accountHolderName || '',
+            accountNumber: '',
+            ifsc: savedBank.ifsc || '',
+        });
+        setShowWithdraw(true);
+    };
+
     const handleWithdrawRequest = async () => {
+        // Shown inside the sheet: the page's own error line is behind it.
+        const setError = setWithdrawError;
         const amount = Number(withdrawAmount);
 
         if (!rules.transferEnabled) {
@@ -708,6 +748,12 @@ const DriverWallet = () => {
             return;
         }
 
+        const bankError = askBankDetails ? validateBankForm(bankForm) : '';
+        if (bankError) {
+            setError(bankError);
+            return;
+        }
+
         setProcessingWithdraw(true);
         setError('');
 
@@ -715,6 +761,7 @@ const DriverWallet = () => {
             const response = await api.post('/drivers/wallet/withdrawals', {
                 amount,
                 payment_method: 'bank_transfer',
+                ...(askBankDetails ? { bankDetails: bankForm } : {}),
             }, withDriverAuthorization());
             const payload = response?.data || response || {};
 
@@ -725,6 +772,9 @@ const DriverWallet = () => {
                 ].slice(0, 10));
             }
 
+            if (askBankDetails) {
+                setSavedBank((previous) => ({ ...previous, ...bankForm, ifsc: bankForm.ifsc.trim().toUpperCase() }));
+            }
             setWithdrawSuccess(true);
             setTimeout(() => {
                 setWithdrawSuccess(false);
@@ -854,7 +904,7 @@ const DriverWallet = () => {
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => setShowWithdraw(true)}
+                                    onClick={openWithdraw}
                                     disabled={!rules.transferEnabled || Number(wallet.balance || 0) <= 0}
                                     className="flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 text-sm font-black uppercase tracking-[0.08em] text-white shadow-sm disabled:bg-slate-200 disabled:text-slate-400"
                                 >
@@ -1095,7 +1145,7 @@ const DriverWallet = () => {
                             initial={{ y: '100%' }}
                             animate={{ y: 0 }}
                             exit={{ y: '100%' }}
-                            className="w-full max-w-md rounded-t-[2rem] bg-white p-5 pb-8 shadow-2xl"
+                            className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[2rem] bg-white p-5 pb-8 shadow-2xl"
                         >
                             <div className="mb-5 flex items-center justify-between">
                                 <div>
@@ -1134,6 +1184,45 @@ const DriverWallet = () => {
                                         />
                                         <p className="mt-2 text-xs font-bold text-slate-500">Available balance: {money(wallet.balance)}</p>
                                     </div>
+                                    {askBankDetails ? (
+                                        <div className="space-y-3">
+                                            <div>
+                                                <p className="text-sm font-black text-slate-950">Bank details</p>
+                                                <p className="text-xs font-bold text-slate-500">Your withdrawal will be paid to this account.</p>
+                                            </div>
+                                            {BANK_FIELDS.map(({ key, label, placeholder, inputMode }) => (
+                                                <label key={key} className="block">
+                                                    <span className="text-xs font-bold text-slate-600">{label}</span>
+                                                    <input
+                                                        type="text"
+                                                        inputMode={inputMode}
+                                                        autoComplete="off"
+                                                        value={bankForm[key]}
+                                                        onChange={(event) => {
+                                                            const { value } = event.target;
+                                                            setBankForm((previous) => ({ ...previous, [key]: key === 'ifsc' ? value.toUpperCase() : value }));
+                                                        }}
+                                                        placeholder={placeholder}
+                                                        className="mt-1 h-12 w-full rounded-2xl border border-slate-200 px-4 text-sm font-bold text-slate-950 outline-none focus:border-slate-900"
+                                                    />
+                                                </label>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3">
+                                            <p className="min-w-0 truncate text-sm font-bold text-slate-700">{savedPayout}</p>
+                                            <button
+                                                type="button"
+                                                onClick={() => setEditingBank(true)}
+                                                className="shrink-0 text-xs font-black text-slate-900 underline"
+                                            >
+                                                Change
+                                            </button>
+                                        </div>
+                                    )}
+                                    {withdrawError ? (
+                                        <p role="alert" className="rounded-2xl bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700">{withdrawError}</p>
+                                    ) : null}
                                     <button
                                         type="button"
                                         onClick={handleWithdrawRequest}

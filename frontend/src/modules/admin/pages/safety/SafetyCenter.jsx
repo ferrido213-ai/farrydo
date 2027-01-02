@@ -8,6 +8,7 @@ import {
 import toast from 'react-hot-toast';
 import { socketService } from '../../../../shared/api/socket';
 import { adminService } from '../../services/adminService';
+import { ADMIN_TOPICS, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 import { HAS_VALID_GOOGLE_MAPS_KEY, INDIA_CENTER, useBaseGoogleMapsLoader } from '../../utils/googleMaps';
 import { getChatSession } from '../../../shared/chat/chatIdentity';
 
@@ -244,14 +245,17 @@ const SafetyCenter = () => {
 
   const adminSession = useMemo(() => getChatSession('admin'), []);
 
-  const loadAlerts = async () => {
-    setIsLoading(true);
+  const loadAlerts = async ({ silent = false } = {}) => {
+    if (!silent) setIsLoading(true);
     try {
       const response = await adminService.getSafetyAlerts({ status: 'active', limit: 50 });
       const results = response?.data?.data?.results || response?.data?.results || [];
       setAlerts(results);
       setSelectedAlertId((current) => current || results[0]?.id || '');
-      
+
+      // The resolved count comes from the full dashboard query; too heavy
+      // for the 10s background refresh.
+      if (silent) return;
       adminService.getDashboardData().then(dashRes => {
          if (dashRes?.data?.notifiedSos) {
             setDashboardStats(prev => ({...prev, resolved: dashRes.data.notifiedSos.closed || 0}));
@@ -259,17 +263,24 @@ const SafetyCenter = () => {
       }).catch(() => {});
 
     } catch (error) {
+      // A failed background refresh keeps the alerts already on screen.
+      if (silent) return;
       console.error('Failed to load safety alerts:', error);
       toast.error(error?.message || 'Terminal: SOS Sync Failed');
       setAlerts([]);
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   };
 
   useEffect(() => {
     loadAlerts();
   }, []);
+
+  useAdminAutoRefresh(() => loadAlerts({ silent: true }), {
+    topics: [ADMIN_TOPICS.sos],
+    intervalMs: 10000,
+  });
 
   useEffect(() => {
     const handleNewAlert = (payload = {}) => {

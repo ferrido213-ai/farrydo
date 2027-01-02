@@ -5,7 +5,7 @@ export const createDefaultBusinessSettings = () => ({
     contact_phone_1: '0000000000',
     contact_phone_2: '0000000000',
     contact_booking_number: '9999999999',
-    footer_1: '2024 © Appzeto.',
+    footer_1: '2026 © Ferrido.',
     footer_2: 'Design & Develop by Appzeto',
     default_lat: '22.7196',
     default_lng: '75.8577',

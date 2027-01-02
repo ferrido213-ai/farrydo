@@ -67,15 +67,15 @@ const AboutUs = ({ openBookingModal }) => {
             
             <div className="mission-list">
               <div className="m-item">
-                <CheckCircle2 size={18} color="#F7941D" />
+                <CheckCircle2 size={18} color="#FF7000" />
                 <span>100% Guaranteed On-Time Pickups</span>
               </div>
               <div className="m-item">
-                <CheckCircle2 size={18} color="#F7941D" />
+                <CheckCircle2 size={18} color="#FF7000" />
                 <span>Zero Cancellation Fees for Riders</span>
               </div>
               <div className="m-item">
-                <CheckCircle2 size={18} color="#F7941D" />
+                <CheckCircle2 size={18} color="#FF7000" />
                 <span>Clean, Sanitized & Premium Fleet</span>
               </div>
             </div>
@@ -150,7 +150,7 @@ const AboutUs = ({ openBookingModal }) => {
 
           <div className="presence-grid">
             <div className="presence-office" data-reveal>
-              <h3 className="presence-heading"><MapPin size={18} color="#F7941D" /> Head Office</h3>
+              <h3 className="presence-heading"><MapPin size={18} color="#FF7000" /> Head Office</h3>
               <p className="presence-addr">{CONTACT.address}</p>
               <a className="btn btn-teal" href={CONTACT.mapsUrl} target="_blank" rel="noreferrer">
                 <Navigation size={16} /> View on Google Maps
@@ -160,7 +160,7 @@ const AboutUs = ({ openBookingModal }) => {
             <div className="presence-cities" data-reveal-stagger>
               {LAUNCH_CITIES.map((c) => (
                 <div key={c.name} className="presence-city-card">
-                  <MapPin size={20} color="#F7941D" />
+                  <MapPin size={20} color="#FF7000" />
                   <h4>{c.name}</h4>
                   <span>{c.note}</span>
                 </div>
@@ -181,7 +181,7 @@ const AboutUs = ({ openBookingModal }) => {
               return (
                 <div key={idx} className="pillar-card">
                   <div className="p-icon-wrap">
-                    <Icon size={28} color="#F7941D" />
+                    <Icon size={28} color="#FF7000" />
                   </div>
                   <h3 className="p-title">{p.title}</h3>
                   <p className="p-desc">{p.desc}</p>
@@ -195,7 +195,7 @@ const AboutUs = ({ openBookingModal }) => {
       <style>{`
         .zicab-landing {
           .stats-section {
-            background-color: #07152B;
+            background-color: #00133A;
             border-top: 1px solid rgba(255, 255, 255, 0.08);
             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
             padding: 30px 0;
@@ -212,7 +212,7 @@ const AboutUs = ({ openBookingModal }) => {
             display: block;
             font-size: 36px;
             font-weight: 800;
-            color: #F7941D;
+            color: #FF7000;
           }
 
           .stat-label {
@@ -252,7 +252,7 @@ const AboutUs = ({ openBookingModal }) => {
             position: relative;
             border-radius: 16px;
             overflow: hidden;
-            box-shadow: 0 20px 40px rgba(11, 31, 58, 0.15);
+            box-shadow: 0 20px 40px rgba(0, 27, 73, 0.15);
           }
 
           .story-img {
@@ -266,9 +266,9 @@ const AboutUs = ({ openBookingModal }) => {
             position: absolute;
             bottom: 20px;
             left: 20px;
-            background: rgba(7, 21, 43, 0.9);
+            background: rgba(0, 19, 58, 0.9);
             backdrop-filter: blur(8px);
-            border: 1px solid #F7941D;
+            border: 1px solid #FF7000;
             padding: 12px 20px;
             border-radius: 12px;
             color: #FFFFFF;
@@ -278,7 +278,7 @@ const AboutUs = ({ openBookingModal }) => {
             display: block;
             font-size: 22px;
             font-weight: 800;
-            color: #F7941D;
+            color: #FF7000;
           }
 
           .badge-txt {
@@ -293,7 +293,7 @@ const AboutUs = ({ openBookingModal }) => {
           }
 
           .dark-tag {
-            background: rgba(247, 148, 29, 0.1);
+            background: rgba(255, 112, 0, 0.1);
           }
 
           .founders-grid {
@@ -315,7 +315,7 @@ const AboutUs = ({ openBookingModal }) => {
           }
 
           .founder-card:hover {
-            border-color: #F7941D;
+            border-color: #FF7000;
             box-shadow: var(--shadow-md);
             transform: translateY(-4px);
           }
@@ -337,7 +337,7 @@ const AboutUs = ({ openBookingModal }) => {
             display: block;
             font-size: 12.5px;
             font-weight: 600;
-            color: #F7941D;
+            color: #FF7000;
             margin-bottom: 8px;
           }
 
@@ -358,12 +358,12 @@ const AboutUs = ({ openBookingModal }) => {
           }
 
           .founder-link:hover {
-            color: #F7941D;
+            color: #FF7000;
           }
 
           /* Presence */
           .presence-section {
-            background: linear-gradient(135deg, #07152B 0%, #0B1F3A 100%);
+            background: linear-gradient(135deg, #00133A 0%, #001B49 100%);
             color: #FFFFFF;
           }
 
@@ -376,7 +376,7 @@ const AboutUs = ({ openBookingModal }) => {
 
           .presence-office {
             background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(247, 148, 29, 0.3);
+            border: 1px solid rgba(255, 112, 0, 0.3);
             border-radius: 16px;
             padding: 28px;
           }
@@ -414,7 +414,7 @@ const AboutUs = ({ openBookingModal }) => {
           }
 
           .presence-city-card:hover {
-            border-color: #F7941D;
+            border-color: #FF7000;
             transform: translateY(-4px);
           }
 
@@ -450,14 +450,14 @@ const AboutUs = ({ openBookingModal }) => {
 
           .pillar-card:hover {
             transform: translateY(-4px);
-            border-color: #F7941D;
+            border-color: #FF7000;
             box-shadow: var(--shadow-md);
           }
 
           .p-icon-wrap {
             width: 52px;
             height: 52px;
-            background: rgba(247, 148, 29, 0.12);
+            background: rgba(255, 112, 0, 0.12);
             border-radius: 12px;
             display: flex;
             align-items: center;

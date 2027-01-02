@@ -25,6 +25,7 @@ import {
   normalizeEmployeeCode,
 } from '../../admin/services/employeeAttributionService.js';
 import { hashPassword, signAccessToken } from './authService.js';
+import { emitToAdmins } from '../../services/dispatchService.js';
 import {
   findPreferredDriverPortalAccountByPhone,
   startDriverLoginOtp,
@@ -409,7 +410,7 @@ const getVehicleType = (vehicleTypeId, registerFor = '') => {
 const getGenericVehicleTypeFromCatalog = (vehicle = {}) => {
   const value = String(vehicle.icon_types || vehicle.name || '').trim().toLowerCase();
 
-  if (value.includes('bike')) {
+  if (value.includes('bike') || value.includes('scooty')) {
     return 'bike';
   }
 
@@ -674,7 +675,7 @@ const uploadRegistrationDocument = async (documentKey, value) => {
   };
 };
 
-export const startDriverOnboarding = async ({ phone, role }) => {
+export const startDriverOnboarding = async ({ phone, role, sendLoginOtp }) => {
   const normalizedPhone = normalizePhone(phone);
 
   if (!normalizedPhone || normalizedPhone.length !== 10) {
@@ -709,6 +710,30 @@ export const startDriverOnboarding = async ({ phone, role }) => {
     : Boolean(preferredExistingAccount);
 
   if (hasExistingAccount) {
+    const existingRole = preferredExistingAccount?.role || normalizedRole;
+
+    // The driver app sends sendLoginOtp: false. It only needs to know the
+    // number is taken (it then opens its own login screen), so texting a login
+    // OTP here sent the driver a code they were never asked for. The web
+    // portal omits the flag and keeps going straight to OTP login.
+    const isExplicitFalse = sendLoginOtp === false || String(sendLoginOtp).toLowerCase() === 'false';
+    const isDriverAppDefault = (normalizedRole === 'driver' || role === 'driver') && sendLoginOtp !== true && String(sendLoginOtp).toLowerCase() !== 'true';
+    if (isExplicitFalse || isDriverAppDefault) {
+      return {
+        message: 'Your number is already registered. Please login.',
+        loginMode: true,
+        existingAccount: true,
+        otpSent: false,
+        detectedRole: existingRole,
+        session: {
+          phone: normalizedPhone,
+          role: existingRole,
+          loginMode: true,
+          existingAccount: true,
+        },
+      };
+    }
+
     const loginResult = await startDriverLoginOtp({
       phone: normalizedPhone,
       role: preferredExistingAccount?.role || normalizedRole,
@@ -1103,10 +1128,9 @@ export const saveDriverVehicle = async ({
   const selectedLocation = getServiceLocationName(selectedServiceLocation) || String(locationName || city || '').trim();
   const normalizedServiceCategories = normalizeServiceCategories(serviceCategories, registerFor || session.role || 'taxi');
   const normalizedRegisterFor = getPrimaryRegisterFor(normalizedServiceCategories, registerFor || session.role || 'taxi');
-  // Drivers can enroll in more than one vehicle category now (e.g. both
-  // ZI Cab AC and ZI Cab Non-AC). Older app builds still send a single
-  // `vehicleTypeId`, so that's folded in too — de-duplicated, in case it
-  // duplicates one already in the list.
+  // A driver registers one vehicle, so one vehicle type. The app can send the
+  // choice as a list, a single id or both, so the two are merged and
+  // de-duplicated here and anything beyond one is refused below.
   const normalizedVehicleTypeIds = [
     ...new Set(
       [...(Array.isArray(vehicleTypeIds) ? vehicleTypeIds : []), vehicleTypeId]
@@ -1166,6 +1190,9 @@ export const saveDriverVehicle = async ({
 
     requireField('serviceCategories', normalizedServiceCategories, 'Service category');
     requireField('vehicleTypeId', normalizedVehicleTypeIds, 'Vehicle type');
+    if (normalizedVehicleTypeIds.length > 1) {
+      throw new ApiError(400, 'Select only one vehicle type');
+    }
     if (!normalizedRcNumber) {
       throw new ApiError(400, 'RC number is required');
     }
@@ -1562,7 +1589,14 @@ export const completeDriverOnboarding = async ({ registrationId, phone, document
   const requiredDocuments = configuredUploadFields
     .filter((field) => Boolean(field.required) && matchesDocumentRole(field.account_type, session.role))
     .map((field) => field.key);
-  const missingDocuments = requiredDocuments.filter((key) => !normalizedDocuments?.[key]);
+  // A required document counts only with an actual uploaded image: an entry
+  // that carries just a number or an empty placeholder used to pass.
+  const hasUploadedFile = (doc) =>
+    Boolean(doc && (doc.secureUrl || doc.previewUrl || doc.imageUrl || doc.url || (Array.isArray(doc.images) && doc.images.some(Boolean))));
+  const missingDocuments = requiredDocuments.filter((key) => !hasUploadedFile(normalizedDocuments?.[key]));
+  if (requiredDocuments.length === 0 && String(session.role || '').toLowerCase() !== 'owner') {
+    throw new ApiError(400, 'Driver documents are not set up yet. Please try again later or contact support.');
+  }
   const missingDocumentDetails = [];
 
   for (const template of configuredTemplates) {
@@ -1794,6 +1828,15 @@ export const completeDriverOnboarding = async ({ registrationId, phone, document
   session.completedAt = submittedAt;
   await session.save();
   await DriverRegistrationSession.deleteOne({ _id: session._id });
+
+  emitToAdmins('driver:registration:new', {
+    driverId: String(driver._id),
+    name: driver.name || '',
+    phone: driver.phone || '',
+    vehicleType: driver.vehicleType || '',
+    city: driver.city || '',
+    createdAt: new Date().toISOString(),
+  });
 
   return {
     message: 'Driver registration completed successfully',

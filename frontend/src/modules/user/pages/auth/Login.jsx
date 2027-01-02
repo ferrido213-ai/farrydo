@@ -67,7 +67,7 @@ const Login = () => {
   ));
   const [showInput, setShowInput] = useState(false);
 
-  const appName = settings.general?.app_name || 'Appzeto 24';
+  const appName = settings.general?.app_name || 'Ferrido';
   const appLogo = settings.general?.logo || settings.customization?.logo || settings.general?.favicon || '';
 
   const userHomeRoute = useMemo(
@@ -158,8 +158,7 @@ const Login = () => {
           </span>
           <h1 className="text-[28px] font-black leading-[1.15] tracking-tight uppercase text-white">
             <span className="login-accent-text">Experience a New</span> <br />
-            Standard with Appzeto  <br />
-            <span className="login-accent-text">24</span>
+            Standard with {appName}
           </h1>
         </div>
       </div>
@@ -199,6 +198,14 @@ const Login = () => {
                 >
                   Continue with Phone Number →
                 </motion.button>
+
+                <button
+                  type="button"
+                  onClick={() => navigate('/taxi/user/signup')}
+                  className="w-full text-[13px] font-bold login-primary-text hover:underline cursor-pointer"
+                >
+                  New here? Register
+                </button>
 
                 <p className="text-[11px] login-subtitle font-medium leading-relaxed">
                   By continuing, you agree that you have read and accept our{' '}

@@ -14,6 +14,8 @@ const initialFormData = {
   password_confirmation: '',
   service_location_id: '',
   transport_type: '',
+  commission_type: '1',
+  commission_value: '',
 };
 
 const defaultTransportTypes = [

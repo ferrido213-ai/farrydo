@@ -15,17 +15,17 @@ import { useSettings } from '../../../../shared/context/SettingsContext';
 
 const Field = ({ icon: Icon, id, label, ...props }) => (
   <div className="space-y-1.5">
-    <label htmlFor={id} className="block text-[13px] font-semibold text-[#0B1F3A]">
+    <label htmlFor={id} className="block text-[13px] font-semibold text-[#001B49]">
       {label}
     </label>
     <div className="relative">
       <Icon
         size={16}
-        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#D9730A] pointer-events-none"
+        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#E86400] pointer-events-none"
       />
       <input
         id={id}
-        className="w-full pl-10 pr-3 py-3 bg-[#FAF7F3] border border-[#EEE3D6] rounded-xl text-[14.5px] text-[#0B1F3A] placeholder:text-slate-400 outline-none focus:bg-white focus:border-[#F7941D] focus:ring-4 focus:ring-[#F7941D]/15 transition"
+        className="w-full pl-10 pr-3 py-3 bg-[#FAF7F3] border border-[#EEE3D6] rounded-xl text-[14.5px] text-[#001B49] placeholder:text-slate-400 outline-none focus:bg-white focus:border-[#FF7000] focus:ring-4 focus:ring-[#FF7000]/15 transition"
         {...props}
       />
     </div>
@@ -95,20 +95,20 @@ const AdminLogin = () => {
   };
 
   const submitClass =
-    'w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#FFA640] to-[#EE6F12] py-3 text-[14.5px] font-semibold text-white shadow-[0_10px_24px_rgba(247,148,29,0.32)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(247,148,29,0.4)] disabled:opacity-60 disabled:hover:translate-y-0';
+    'w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#FFAA00] to-[#EE6F12] py-3 text-[14.5px] font-semibold text-white shadow-[0_10px_24px_rgba(255, 112, 0,0.32)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(255, 112, 0,0.4)] disabled:opacity-60 disabled:hover:translate-y-0';
 
   return (
     <div className="min-h-screen bg-[#FFF8F0] flex">
       {/* Brand panel */}
-      <aside className="relative hidden lg:flex w-[46%] max-w-[640px] flex-col justify-between overflow-hidden bg-[#0B1F3A] p-12 text-white">
+      <aside className="relative hidden lg:flex w-[46%] max-w-[640px] flex-col justify-between overflow-hidden bg-[#001B49] p-12 text-white">
         <div
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              'radial-gradient(60% 50% at 100% 100%, rgba(247,148,29,0.35), transparent 70%), radial-gradient(50% 40% at 0% 0%, rgba(43,92,168,0.35), transparent 70%)',
+              'radial-gradient(60% 50% at 100% 100%, rgba(255, 112, 0,0.35), transparent 70%), radial-gradient(50% 40% at 0% 0%, rgba(43,92,168,0.35), transparent 70%)',
           }}
         />
-        <div className="pointer-events-none absolute -right-24 -top-24 h-[420px] w-[420px] rounded-full border border-dashed border-[#F7941D]/30" />
+        <div className="pointer-events-none absolute -right-24 -top-24 h-[420px] w-[420px] rounded-full border border-dashed border-[#FF7000]/30" />
 
         <button
           type="button"
@@ -118,19 +118,19 @@ const AdminLogin = () => {
         >
           <img src={appLogo} alt="" className="h-11 w-11 rounded-xl bg-white object-cover" />
           <span className="text-[26px] font-extrabold italic tracking-tight">
-            Fer<span className="text-[#F7941D]">rido</span>
+            Fer<span className="text-[#FF7000]">rido</span>
           </span>
         </button>
 
         {/* The logo's pin, large, with its speed lines */}
         <div className="relative z-10 mx-auto my-10 flex items-center">
           <div className="mr-4 flex flex-col gap-3">
-            <span className="h-[7px] w-24 rounded-full bg-gradient-to-r from-transparent to-[#F7941D]" />
-            <span className="h-[7px] w-36 rounded-full bg-gradient-to-r from-transparent to-[#F7941D]" />
-            <span className="h-[7px] w-20 rounded-full bg-gradient-to-r from-transparent to-[#F7941D]" />
+            <span className="h-[7px] w-24 rounded-full bg-gradient-to-r from-transparent to-[#FF7000]" />
+            <span className="h-[7px] w-36 rounded-full bg-gradient-to-r from-transparent to-[#FF7000]" />
+            <span className="h-[7px] w-20 rounded-full bg-gradient-to-r from-transparent to-[#FF7000]" />
           </div>
           <div className="flex h-48 w-48 -rotate-45 items-center justify-center rounded-[50%_50%_50%_0] bg-gradient-to-br from-[#F9A12B] to-[#EE6F12] shadow-[0_30px_60px_rgba(0,0,0,0.35)]">
-            <div className="flex h-28 w-28 rotate-45 items-center justify-center rounded-full bg-[#0B1F3A]">
+            <div className="flex h-28 w-28 rotate-45 items-center justify-center rounded-full bg-[#001B49]">
               <ShieldCheck size={46} className="text-white" />
             </div>
           </div>
@@ -140,7 +140,7 @@ const AdminLogin = () => {
           <h2 className="text-[34px] font-extrabold leading-tight">
             Ride easy.
             <br />
-            <span className="text-[#F7941D]">Run it easier.</span>
+            <span className="text-[#FF7000]">Run it easier.</span>
           </h2>
           <p className="mt-3 max-w-sm text-[14.5px] leading-relaxed text-[#A9B6C9]">
             Rides, drivers, fares and payouts - everything that keeps {appName} moving, in one place.
@@ -153,7 +153,7 @@ const AdminLogin = () => {
       <main className="relative flex flex-1 items-center justify-center px-5 py-12">
         <div
           className="pointer-events-none absolute inset-0 lg:hidden"
-          style={{ background: 'radial-gradient(70% 40% at 100% 0%, rgba(247,148,29,0.16), transparent 70%)' }}
+          style={{ background: 'radial-gradient(70% 40% at 100% 0%, rgba(255, 112, 0,0.16), transparent 70%)' }}
         />
         <motion.div
           initial={{ opacity: 0, y: 8 }}
@@ -169,16 +169,16 @@ const AdminLogin = () => {
             aria-label={`${appName} home`}
           >
             <img src={appLogo} alt="" className="h-11 w-11 rounded-xl bg-white object-cover shadow-sm" />
-            <span className="text-[24px] font-extrabold italic tracking-tight text-[#0B1F3A]">
-              Fer<span className="text-[#F7941D]">rido</span>
+            <span className="text-[24px] font-extrabold italic tracking-tight text-[#001B49]">
+              Fer<span className="text-[#FF7000]">rido</span>
             </span>
           </button>
 
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#EEE3D6] bg-white px-3 py-1 text-[12px] font-semibold text-[#0B1F3A]">
-            <span className="h-2 w-2 rounded-full bg-[#F7941D] shadow-[0_0_0_3px_rgba(247,148,29,0.2)]" />
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#EEE3D6] bg-white px-3 py-1 text-[12px] font-semibold text-[#001B49]">
+            <span className="h-2 w-2 rounded-full bg-[#FF7000] shadow-[0_0_0_3px_rgba(255, 112, 0,0.2)]" />
             Admin panel
           </span>
-          <h1 className="mt-4 text-[30px] font-extrabold leading-tight text-[#0B1F3A]">
+          <h1 className="mt-4 text-[30px] font-extrabold leading-tight text-[#001B49]">
             {view === 'login' ? 'Welcome back' : 'Reset password'}
           </h1>
           <p className="mt-1.5 text-[14px] text-slate-500">
@@ -187,7 +187,7 @@ const AdminLogin = () => {
               : 'Enter your email and we will send you a reset link.'}
           </p>
 
-          <div className="mt-7 rounded-2xl border border-[#EEE3D6] bg-white p-6 shadow-[0_24px_60px_rgba(11,31,58,0.08)]">
+          <div className="mt-7 rounded-2xl border border-[#EEE3D6] bg-white p-6 shadow-[0_24px_60px_rgba(0, 27, 73,0.08)]">
             <AnimatePresence mode="wait">
               {(error || notice) && (
                 <motion.div
@@ -242,7 +242,7 @@ const AdminLogin = () => {
                   <button
                     type="button"
                     onClick={() => switchView('forgot')}
-                    className="text-[13px] font-medium text-[#D9730A] hover:text-[#0B1F3A] transition"
+                    className="text-[13px] font-medium text-[#E86400] hover:text-[#001B49] transition"
                   >
                     Forgot password?
                   </button>
@@ -277,7 +277,7 @@ const AdminLogin = () => {
                 <button
                   type="button"
                   onClick={() => switchView('login')}
-                  className="w-full flex items-center justify-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-[#0B1F3A] transition"
+                  className="w-full flex items-center justify-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-[#001B49] transition"
                 >
                   <ArrowLeft size={14} />
                   Back to sign in

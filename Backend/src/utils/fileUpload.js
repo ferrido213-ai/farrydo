@@ -151,3 +151,46 @@ export const uploadRawFile = async ({
     resourceType: mimeType.startsWith('image/') ? 'image' : 'raw',
   };
 };
+
+const INLINE_RASTER_PATTERN = /^data:image\/(png|jpe?g|webp|heic|heif);base64,/i;
+
+/**
+ * Moves pictures sent as base64 into upload files, shrunk to screen size.
+ *
+ * Admin forms post the chosen photo inside the JSON. Stored as is, six vehicles
+ * with 3-6 MB photos made the vehicle list 128 MB: it timed out, so new vehicles
+ * and their prices looked missing in the panel and the apps. Returns the same
+ * shape with each picture replaced by its URL; everything else is untouched.
+ */
+export const storeInlineImages = async (value, { folder, publicIdPrefix = 'image', maxSize = 900 } = {}) => {
+  const stored = new Map();
+  const walk = async (node) => {
+    if (typeof node === 'string') {
+      if (!INLINE_RASTER_PATTERN.test(node)) return node;
+      if (!stored.has(node)) {
+        const { buffer } = parseDataUrl(node, IMAGE_EXTENSIONS);
+        let resized;
+        try {
+          resized = await sharp(buffer)
+            .rotate()
+            .resize({ width: maxSize, height: maxSize, fit: 'inside', withoutEnlargement: true })
+            .webp({ quality: 84, effort: 4 })
+            .toBuffer();
+        } catch {
+          throw new ApiError(400, 'This picture could not be read. Please choose a JPG, PNG or WebP image.');
+        }
+        const upload = await writeUpload({ buffer: resized, extension: 'webp', folder, publicIdPrefix });
+        stored.set(node, upload.secureUrl);
+      }
+      return stored.get(node);
+    }
+    if (Array.isArray(node)) return Promise.all(node.map(walk));
+    if (node && typeof node === 'object' && Object.getPrototypeOf(node) === Object.prototype) {
+      const out = {};
+      for (const key of Object.keys(node)) out[key] = await walk(node[key]);
+      return out;
+    }
+    return node;
+  };
+  return walk(value);
+};

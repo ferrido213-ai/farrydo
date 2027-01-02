@@ -12,6 +12,8 @@ import {
   SUPPORT_TICKET_USER_TYPES,
   SupportTicketTitle,
 } from '../models/SupportTicketTitle.js';
+import { emitToAdmins } from '../../services/dispatchService.js';
+import { sendPushNotificationToEntities } from '../../services/pushNotificationService.js';
 
 const REQUESTER_ROLES = new Set(['user', 'driver', 'owner']);
 const STATUS_SET = new Set(SUPPORT_TICKET_STATUS);
@@ -83,6 +85,73 @@ const buildRequesterSummary = async ({ role, id }) => {
   };
 };
 
+// An open ticket whose latest message is not from an admin: a user, driver or
+// owner is waiting for an answer. Derived from the messages rather than a
+// stored flag, so tickets raised before this existed count too, and it clears
+// by itself once an admin replies or closes the ticket.
+const AWAITING_REPLY_QUERY = {
+  status: { $in: ['pending', 'assigned'] },
+  $expr: {
+    $ne: [{ $arrayElemAt: ['$messages.senderRole', -1] }, 'admin'],
+  },
+};
+
+const isAwaitingReply = (ticket) => {
+  const messages = ticket?.messages || [];
+  const last = messages[messages.length - 1];
+  return ticket?.status !== 'closed' && Boolean(last) && last.senderRole !== 'admin';
+};
+
+const ROLE_LABELS = { user: 'User', driver: 'Driver', owner: 'Owner' };
+
+/**
+ * Live alert for the admin panel (bell, toast, sidebar badge) when a ticket is
+ * raised or its requester writes again. Best effort: a socket problem must
+ * never fail the request that saved the message.
+ */
+const notifyAdminsOfTicket = (ticket, kind, message) => {
+  try {
+    const roleLabel = ROLE_LABELS[ticket.requesterRole] || 'User';
+    emitToAdmins('support_ticket:new_message', {
+      kind, // 'created' | 'reply'
+      ticketCode: ticket.ticketCode,
+      title: ticket.title || 'Support ticket',
+      requesterRole: ticket.requesterRole,
+      requesterName: ticket.requesterName || roleLabel,
+      requesterPhone: ticket.requesterPhone || '',
+      message: String(message || '').slice(0, 200),
+      heading:
+        kind === 'created'
+          ? `New ticket from ${roleLabel.toLowerCase()} ${ticket.requesterName || ''}`.trim()
+          : `${roleLabel} ${ticket.requesterName || ''} replied on a ticket`.trim(),
+      createdAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error('[support] admin ticket notification failed:', error?.message || error);
+  }
+};
+
+/** Push to the rider/driver that support answered, so they open the ticket. */
+const notifyRequesterOfReply = (ticket, message) => {
+  const target =
+    ticket.requesterRole === 'user'
+      ? { userIds: [String(ticket.requesterId)] }
+      : ticket.requesterRole === 'driver'
+        ? { driverIds: [String(ticket.requesterId)] }
+        : null;
+  if (!target) return;
+  Promise.resolve(
+    sendPushNotificationToEntities({
+      ...target,
+      title: 'Support replied to your ticket',
+      body: String(message || '').slice(0, 140) || ticket.title || 'Open the app to read the reply.',
+      data: { type: 'support_ticket_reply', ticketCode: String(ticket.ticketCode) },
+    }),
+  ).catch((error) => {
+    console.error('[support] reply push failed:', error?.message || error);
+  });
+};
+
 const serializeTicket = (ticket) => ({
   id: String(ticket._id),
   ticketCode: ticket.ticketCode,
@@ -109,6 +178,7 @@ const serializeTicket = (ticket) => ({
   createdAt: ticket.createdAt,
   updatedAt: ticket.updatedAt,
   lastMessageAt: ticket.lastMessageAt,
+  awaitingReply: isAwaitingReply(ticket),
 });
 
 const normalizeStatusFilter = (status) => {
@@ -213,6 +283,8 @@ export const createSupportTicket = async (req, res) => {
     lastMessageAt: new Date(),
   });
 
+  notifyAdminsOfTicket(ticket, 'created', message);
+
   res.status(201).json({
     success: true,
     data: serializeTicket(ticket),
@@ -314,6 +386,8 @@ export const replyMySupportTicket = async (req, res) => {
   }
   ticket.lastMessageAt = new Date();
   await ticket.save();
+
+  notifyAdminsOfTicket(ticket, 'reply', message);
 
   res.json({
     success: true,
@@ -430,11 +504,12 @@ export const adminDeleteSupportTitle = async (req, res) => {
 };
 
 export const adminSupportTicketStats = async (_req, res) => {
-  const [totalTickets, pendingTickets, assignedTickets, closedTickets] = await Promise.all([
+  const [totalTickets, pendingTickets, assignedTickets, closedTickets, awaitingReplyTickets] = await Promise.all([
     SupportTicket.countDocuments(),
     SupportTicket.countDocuments({ status: 'pending' }),
     SupportTicket.countDocuments({ status: 'assigned' }),
     SupportTicket.countDocuments({ status: 'closed' }),
+    SupportTicket.countDocuments(AWAITING_REPLY_QUERY),
   ]);
 
   res.json({
@@ -444,6 +519,7 @@ export const adminSupportTicketStats = async (_req, res) => {
       pendingTickets,
       assignedTickets,
       closedTickets,
+      awaitingReplyTickets,
     },
   });
 };
@@ -456,7 +532,9 @@ export const adminListSupportTickets = async (req, res) => {
   const limit = toInt(req.query.limit, 20);
 
   const query = {};
-  if (statusList) query.status = { $in: statusList };
+  if (toLowerText(req.query.status) === 'awaiting') {
+    Object.assign(query, AWAITING_REPLY_QUERY);
+  } else if (statusList) query.status = { $in: statusList };
   if (USER_TYPE_SET.has(userType)) query.userType = userType;
   if (search) {
     query.$or = [
@@ -567,8 +645,45 @@ export const adminReplySupportTicket = async (req, res) => {
   ticket.lastMessageAt = new Date();
   await ticket.save();
 
+  notifyRequesterOfReply(ticket, message);
+  // Lets other open admin tabs drop the badge for this ticket.
+  emitToAdmins('support_ticket:answered', { ticketCode: ticket.ticketCode });
+
   res.json({
     success: true,
     data: serializeTicket(ticket),
+  });
+};
+
+/** Bell/sidebar badge: tickets waiting for an admin answer, newest first. */
+export const adminSupportTicketAwaitingReply = async (req, res) => {
+  const limit = Math.min(toInt(req.query.limit, 10), 50);
+  const [count, latest] = await Promise.all([
+    SupportTicket.countDocuments(AWAITING_REPLY_QUERY),
+    SupportTicket.find(AWAITING_REPLY_QUERY)
+      .sort({ lastMessageAt: -1 })
+      .limit(limit)
+      .select('ticketCode title requesterRole requesterName requesterPhone status messages lastMessageAt')
+      .lean(),
+  ]);
+
+  res.json({
+    success: true,
+    data: {
+      count,
+      results: latest.map((ticket) => {
+        const last = (ticket.messages || [])[ticket.messages.length - 1] || {};
+        return {
+          ticketCode: ticket.ticketCode,
+          title: ticket.title || '',
+          requesterRole: ticket.requesterRole,
+          requesterName: ticket.requesterName || '',
+          requesterPhone: ticket.requesterPhone || '',
+          status: ticket.status,
+          lastMessage: String(last.message || '').slice(0, 200),
+          lastMessageAt: ticket.lastMessageAt,
+        };
+      }),
+    },
   });
 };

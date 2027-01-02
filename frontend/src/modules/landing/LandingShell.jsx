@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -7,6 +7,7 @@ import Preloader from './components/Preloader';
 import useSmoothScroll from './hooks/useSmoothScroll';
 import { pathForTab, tabForPath } from './landingTabs';
 import { LandingContentProvider, useLanding } from './landingContentContext';
+import { LandingLanguageProvider, useLandingLanguage, useTranslatedDom } from './landingLanguage';
 import './landing.css';
 
 /**
@@ -30,7 +31,11 @@ function LandingShellBody() {
   const [bookingOpen, setBookingOpen] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState(null);
 
+  const shellRef = useRef(null);
+  const { lang } = useLandingLanguage();
+
   useSmoothScroll();
+  useTranslatedDom(shellRef);
 
   // index.html ships a static title and description. Applying the CMS values at
   // runtime keeps them editable; crawlers that do not run JS still see the
@@ -52,7 +57,7 @@ function LandingShellBody() {
   }, []);
 
   return (
-    <div className="zicab-landing">
+    <div className="zicab-landing" data-lang={lang} ref={shellRef}>
       {/* Covers content that has already rendered, and lifts on its own hard
           timeout, so it can never block the site. */}
       <Preloader />
@@ -99,8 +104,10 @@ function LandingShellBody() {
  */
 export default function LandingShell() {
   return (
-    <LandingContentProvider>
-      <LandingShellBody />
-    </LandingContentProvider>
+    <LandingLanguageProvider>
+      <LandingContentProvider>
+        <LandingShellBody />
+      </LandingContentProvider>
+    </LandingLanguageProvider>
   );
 }

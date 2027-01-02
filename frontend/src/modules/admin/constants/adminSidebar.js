@@ -5,7 +5,7 @@ import {
   Clock,
   FileText,
   Gavel,
-  Globe,
+  Gift,
   Home,
   IndianRupee,
   Receipt,
@@ -191,6 +191,16 @@ export const ADMIN_SIDEBAR_SECTIONS = [
         ],
       },
       {
+        icon: Gift,
+        label: 'Rewards & Challenges',
+        subItems: [
+          { label: 'Reward Settings', path: '/admin/rewards/settings', permission: 'settings.view' },
+          { label: 'Reward Levels', path: '/admin/rewards/levels', permission: 'settings.view' },
+          { label: 'Reward Claims', path: '/admin/rewards/claims', permission: 'settings.view' },
+          { label: 'Driver Challenges', path: '/admin/driver-challenges', permission: 'settings.view' },
+        ],
+      },
+      {
         icon: UserCog,
         label: 'Employee Management',
         subItems: [
@@ -229,14 +239,14 @@ export const ADMIN_SIDEBAR_SECTIONS = [
       },
     ],
   },
-  {
-    title: 'Masters',
-    items: [
-      { icon: Globe, label: 'Language', path: '/admin/masters/languages', permission: 'settings.view' },
-      // { icon: Star, label: 'Preferences', path: '/admin/masters/preferences' },
-      // { icon: ShieldCheck, label: 'Roles', path: '/admin/masters/roles' },
-    ],
-  },
+  // {
+  //   title: 'Masters',
+  //   items: [
+  //     { icon: Globe, label: 'Language', path: '/admin/masters/languages', permission: 'settings.view' },
+  //     // { icon: Star, label: 'Preferences', path: '/admin/masters/preferences' },
+  //     // { icon: ShieldCheck, label: 'Roles', path: '/admin/masters/roles' },
+  //   ],
+  // },
   {
     title: 'Settings',
     items: [

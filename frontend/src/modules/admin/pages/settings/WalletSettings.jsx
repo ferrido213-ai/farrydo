@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ChevronRight,
+  Gift,
   Loader2,
+  Plus,
   Save,
   ShieldCheck,
+  Trash2,
   Wallet,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -107,6 +110,103 @@ const SwitchField = ({ field, checked, onToggle }) => (
     </span>
   </button>
 );
+
+const BONUS_AUDIENCES = [
+  {
+    key: 'driver',
+    title: 'Driver top-up bonus',
+    help: 'While this is on, drivers do not get the joining bonus. They get this one after paying a top-up.',
+  },
+  {
+    key: 'user',
+    title: 'Rider top-up bonus',
+    help: 'Riders can use the bonus for rides, but cannot transfer it to someone else.',
+  },
+];
+
+const isBonusOn = (value) => isEnabled(value ?? '0');
+
+// Defaults match the backend's joiningBonusService: used until an admin saves their own.
+const JOINING_BONUS_FIELDS = [
+  { name: 'joining_bonus_driver_bike', label: 'Bike (₹)', fallback: '100' },
+  { name: 'joining_bonus_driver_auto', label: 'Auto (₹)', fallback: '100' },
+  { name: 'joining_bonus_driver_car', label: 'Car (₹)', fallback: '150' },
+];
+
+const BonusCard = ({ audience, settings, onChange, onSet }) => {
+  const enabledKey = `topup_bonus_${audience.key}_enabled`;
+  const firstOnlyKey = `topup_bonus_${audience.key}_first_only`;
+  const stepsKey = `topup_bonus_${audience.key}_steps`;
+  const enabled = isBonusOn(settings[enabledKey]);
+  const steps = Array.isArray(settings[stepsKey]) ? settings[stepsKey] : [];
+  const setStep = (index, name, value) =>
+    onChange(stepsKey, steps.map((step, i) => (i === index ? { ...step, [name]: value } : step)));
+
+  return (
+    <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+      <SwitchField
+        field={{ name: enabledKey, label: audience.title, help: audience.help }}
+        checked={enabled}
+        onToggle={() => onSet(enabledKey, enabled ? '0' : '1')}
+      />
+
+      <div className="mt-4 space-y-3">
+        {steps.map((step, index) => (
+          <div key={index} className="flex items-end gap-3">
+            <label className="flex-1 text-xs font-semibold text-gray-600">
+              Top-up of at least (₹)
+              <input
+                type="number"
+                min="1"
+                value={step.min_topup ?? ''}
+                onChange={(event) => setStep(index, 'min_topup', event.target.value)}
+                placeholder="500"
+                className="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-bold text-gray-900 outline-none focus:border-yellow-400"
+              />
+            </label>
+            <label className="flex-1 text-xs font-semibold text-gray-600">
+              Bonus (₹)
+              <input
+                type="number"
+                min="1"
+                value={step.bonus ?? ''}
+                onChange={(event) => setStep(index, 'bonus', event.target.value)}
+                placeholder="50"
+                className="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-bold text-gray-900 outline-none focus:border-yellow-400"
+              />
+            </label>
+            <button
+              type="button"
+              aria-label="Remove this step"
+              onClick={() => onChange(stepsKey, steps.filter((_, i) => i !== index))}
+              className="rounded-lg p-2.5 text-red-500 hover:bg-red-50"
+            >
+              <Trash2 size={16} />
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          onClick={() => onChange(stepsKey, [...steps, { min_topup: '', bonus: '' }])}
+          className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50"
+        >
+          <Plus size={14} /> Add amount
+        </button>
+        {enabled && steps.length === 0 && (
+          <p className="text-xs font-semibold text-red-600">Add at least one amount, or no bonus is paid.</p>
+        )}
+        <label className="flex items-center gap-2 text-xs font-semibold text-gray-700">
+          <input
+            type="checkbox"
+            checked={isEnabled(settings[firstOnlyKey])}
+            onChange={(event) => onSet(firstOnlyKey, event.target.checked ? '1' : '0')}
+          />
+          Only once per person. Untick to pay on every top-up.
+        </label>
+      </div>
+    </div>
+  );
+};
 
 const WalletSettings = () => {
   const [loading, setLoading] = useState(true);
@@ -223,6 +323,65 @@ const WalletSettings = () => {
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               {SWITCH_FIELDS.map((field) => (
                 <SwitchField key={field.name} field={field} checked={isEnabled(settings[field.name])} onToggle={handleToggle} />
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+            <SwitchField
+              field={{
+                name: 'enable_joining_bonus',
+                label: 'Driver joining bonus',
+                help: 'Added once to the driver wallet when you approve the driver.',
+              }}
+              checked={isEnabled(settings.enable_joining_bonus)}
+              onToggle={handleToggle}
+            />
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              {JOINING_BONUS_FIELDS.map((field) => (
+                <label key={field.name} className="text-xs font-semibold text-gray-600">
+                  {field.label}
+                  <input
+                    type="number"
+                    min="0"
+                    value={settings[field.name] ?? field.fallback}
+                    onChange={(event) => handleChange(field.name, event.target.value)}
+                    className="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-bold text-gray-900 outline-none focus:border-yellow-400"
+                  />
+                </label>
+              ))}
+            </div>
+            <p className="mt-3 text-xs text-gray-500">
+              0 means no bonus for that vehicle. A change applies to drivers approved after you save.
+            </p>
+            {isEnabled(settings.enable_joining_bonus) && isBonusOn(settings.topup_bonus_driver_enabled) && (
+              <p className="mt-2 text-xs font-semibold text-red-600">
+                Not paid right now, because the Driver top-up bonus below is on. Turn that off to pay this one.
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+            <div className="mb-5 flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-yellow-50 text-yellow-600">
+                <Gift size={20} />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-gray-900">Top-up Bonus</h2>
+                <p className="text-xs text-gray-500">
+                  Added to the wallet right after an online top-up is paid. The highest matching amount applies.
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              {BONUS_AUDIENCES.map((audience) => (
+                <BonusCard
+                  key={audience.key}
+                  audience={audience}
+                  settings={settings}
+                  onChange={handleChange}
+                  onSet={handleChange}
+                />
               ))}
             </div>
           </div>

@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { ApiError } from '../../../utils/ApiError.js';
 import { getOrLoadCachedValue } from '../../../utils/cache.js';
+import { parseClientDateTime } from '../../../utils/clientDateTime.js';
 import { normalizePoint, toPoint } from '../../../utils/geo.js';
 import { RIDE_LIVE_STATUS, RIDE_STATUS } from '../constants/index.js';
 import { AdminBusinessSetting } from '../admin/models/AdminBusinessSetting.js';
@@ -26,6 +27,7 @@ import { getTipSettings } from './appSettingsService.js';
 import { getBidRideSettings } from './transportSettingsService.js';
 import { resolveBiddingPolicy } from './biddingPolicyService.js';
 import { resolveRideRoute } from './routeService.js';
+import { processRideCashback } from '../rewards/services/rewardsService.js';
 
 const clearUserActiveRideIfPresent = async (user) => {
   if (!user?.currentRideId) {
@@ -41,6 +43,14 @@ const clearUserActiveRideIfPresent = async (user) => {
   }
 
   if ([RIDE_STATUS.COMPLETED, RIDE_STATUS.CANCELLED].includes(activeRide.status)) {
+    user.currentRideId = null;
+    await user.save();
+    return;
+  }
+
+  // A trip booked for later is not in the way of one now: keep it, and let the
+  // new booking become the current ride.
+  if (isRideScheduledForFuture(activeRide)) {
     user.currentRideId = null;
     await user.save();
     return;
@@ -355,26 +365,10 @@ const processCompletedDriverReferralReward = async (ride) => {
 const normalizeAddress = (value = '') => String(value || '').trim();
 const generateRideOtp = () => String(Math.floor(1000 + Math.random() * 9000));
 
-/// The rider's ride OTP: the same four digits for every trip they take.
-///
-/// Kept on the account and resolved once. A rider who already has rides keeps
-/// the code from their most recent one, so a code a driver has already been
-/// given does not change underneath them.
-const resolveRiderOtp = async (user) => {
-  if (/^\d{4}$/.test(String(user.rideOtp || ''))) {
-    return String(user.rideOtp);
-  }
-
-  const previous = await Ride.findOne({ userId: user._id, otp: /^\d{4}$/ })
-    .sort({ createdAt: -1 })
-    .select('otp')
-    .lean();
-
-  const otp = previous?.otp || generateRideOtp();
-  user.rideOtp = otp;
-  await User.updateOne({ _id: user._id }, { $set: { rideOtp: otp } });
-  return otp;
-};
+/// A fresh four-digit ride OTP for every booking. It is stored on the ride
+/// itself, so a driver can only start the trip they were assigned.
+// eslint-disable-next-line no-unused-vars
+const resolveRiderOtp = async (user) => generateRideOtp();
 const DEFAULT_BID_STEP_AMOUNT = 10;
 const DEFAULT_MAX_BID_STEPS = 5;
 
@@ -397,6 +391,30 @@ const normalizeParcelProof = (proof = {}) => ({
   at: proof?.at || null,
 });
 
+/// Up to 3 extra pickup stops for a multi-pickup parcel (4 pickups in total),
+/// each with coordinates and optional contact/note. Anything without a valid
+/// lat/lng is dropped rather than kept as a stop the driver cannot reach.
+export const MAX_ADDITIONAL_PICKUPS = 3;
+export const normalizeAdditionalPickups = (value) => {
+  if (!Array.isArray(value)) return [];
+  const out = [];
+  for (const p of value) {
+    const lat = Number(p?.lat ?? p?.latitude);
+    const lng = Number(p?.lng ?? p?.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    out.push({
+      lat,
+      lng,
+      address: String(p?.address || '').trim(),
+      contactName: String(p?.contactName || p?.name || '').trim(),
+      contactMobile: String(p?.contactMobile || p?.mobile || '').trim(),
+      note: String(p?.note || '').trim().slice(0, 300),
+    });
+    if (out.length >= MAX_ADDITIONAL_PICKUPS) break;
+  }
+  return out;
+};
+
 const normalizeParcelPayload = (parcel = {}) => ({
   category: String(parcel.category || '').trim(),
   weight: String(parcel.weight || '').trim(),
@@ -413,6 +431,7 @@ const normalizeParcelPayload = (parcel = {}) => ({
   receiverMobile: String(parcel.receiverMobile || '').trim(),
   photos: normalizeParcelPhotos(parcel.photos),
   instructions: String(parcel.instructions || parcel.specialInstructions || '').trim().slice(0, 500),
+  additionalPickups: normalizeAdditionalPickups(parcel.additionalPickups),
 });
 
 const normalizeIntercityPayload = (intercity = {}) => ({
@@ -429,15 +448,6 @@ const normalizeIntercityPayload = (intercity = {}) => ({
   distance: Math.max(Number(intercity.distance || 0), 0),
   vehicleName: String(intercity.vehicleName || '').trim(),
 });
-
-const normalizeScheduledAt = (value) => {
-  if (!value) {
-    return null;
-  }
-
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
-};
 
 export const DRIVER_SCHEDULE_LOCK_WINDOW_MS = 30 * 60 * 1000;
 const DRIVER_SCHEDULE_MIN_DURATION_MINUTES = 30;
@@ -1384,7 +1394,7 @@ export const createRideRecord = async ({
   };
 
   const promoCode = typeof promo_code === 'string' ? promo_code.trim() : '';
-  const normalizedScheduledAt = normalizeScheduledAt(scheduledAt);
+  const normalizedScheduledAt = parseClientDateTime(scheduledAt);
   const applicableSubscription = primaryVehicleTypeId
     ? await resolveApplicableUserSubscription({
         userId,
@@ -1797,7 +1807,7 @@ export const serializeRideRealtime = (ride) => ({
 });
 
 export const ensureRideParticipantAccess = async ({ rideId, role, entityId }) => {
-  const ride = await Ride.findById(rideId).select('userId driverId status liveStatus');
+  const ride = await Ride.findById(rideId).select('userId driverId status liveStatus').lean();
 
   if (!ride) {
     throw new ApiError(404, 'Ride not found');
@@ -1818,11 +1828,20 @@ export const getActiveRideForIdentity = async ({ role, entityId }) => {
   if (role === 'user') {
     const user = await User.findById(entityId).select('currentRideId');
 
-    if (!user?.currentRideId) {
-      return null;
+    if (user?.currentRideId) {
+      return populateRideRealtime(user.currentRideId);
     }
 
-    return populateRideRealtime(user.currentRideId);
+    // Only one ride is tracked on the user, so a scheduled trip loses its place
+    // when another ride is booked meanwhile. Pick it up again once it is due.
+    const rides = user
+      ? await Ride.find({ userId: entityId, scheduledAt: { $ne: null }, status: { $in: activeRideStatuses } })
+          .select('scheduledAt')
+          .sort({ scheduledAt: -1 })
+      : [];
+    const dueRide = rides.find((ride) => !isRideScheduledForFuture(ride));
+
+    return dueRide ? populateRideRealtime(dueRide._id) : null;
   }
 
   if (role === 'driver') {
@@ -2268,6 +2287,7 @@ export const updateRideLifecycle = async ({ rideId, driverId, nextStatus, paymen
       distanceMeters: settledRide?.estimatedDistanceMeters,
     });
 
+    await processRideCashback(ride);
     await processCompletedRideReferralReward(ride);
     await processCompletedDriverReferralReward(ride);
 

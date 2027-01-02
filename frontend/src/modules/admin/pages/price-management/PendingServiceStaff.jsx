@@ -1,28 +1,34 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, Phone, UserRound, XCircle } from 'lucide-react';
 import { adminService } from '../../services/adminService';
+import { ADMIN_TOPICS, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 
 const PendingServiceStaff = () => {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState('');
 
-  const loadItems = async () => {
-    setLoading(true);
+  const loadItems = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const response = await adminService.getPendingServiceStoreStaff();
       setItems(response?.data?.data?.results || response?.data?.results || []);
     } catch (error) {
+      if (silent) return;
       setItems([]);
       window.alert(error?.response?.data?.message || 'Unable to load pending service staff requests.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadItems();
   }, []);
+
+  useAdminAutoRefresh(() => loadItems({ silent: true }), {
+    topics: [ADMIN_TOPICS.stores],
+  });
 
   const handleApprove = async (staffId) => {
     if (!window.confirm('Are you sure you want to approve this service staff?')) return;

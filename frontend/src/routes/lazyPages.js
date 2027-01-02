@@ -171,6 +171,10 @@ export const AdminReferralDashboard = lazy(() => import('../modules/admin/pages/
 export const AdminUserReferralSettings = lazy(() => import('../modules/admin/pages/referrals/UserReferralSettings'));
 export const AdminDriverReferralSettings = lazy(() => import('../modules/admin/pages/referrals/DriverReferralSettings'));
 export const AdminReferralTranslation = lazy(() => import('../modules/admin/pages/referrals/ReferralTranslation'));
+export const AdminRewardSettings = lazy(() => import('../modules/admin/pages/rewards/RewardSettings'));
+export const AdminRewardLevels = lazy(() => import('../modules/admin/pages/rewards/RewardLevels'));
+export const AdminRewardClaims = lazy(() => import('../modules/admin/pages/rewards/RewardClaims'));
+export const AdminDriverChallenges = lazy(() => import('../modules/admin/pages/challenges/DriverChallenges'));
 export const AdminPromoCodes = lazy(() => import('../modules/admin/pages/promotions/PromoCodes'));
 export const AdminSendNotification = lazy(() => import('../modules/admin/pages/promotions/SendNotification'));
 export const AdminBannerImage = lazy(() => import('../modules/admin/pages/promotions/BannerImage'));

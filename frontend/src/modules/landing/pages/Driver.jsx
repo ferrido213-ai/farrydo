@@ -55,7 +55,7 @@ const Driver = () => {
                 const PerkIcon = perk.icon;
                 return (
                   <div className="d-perk" key={index}>
-                    <PerkIcon size={24} color="#F7941D" />
+                    <PerkIcon size={24} color="#FF7000" />
                     <div>
                       <h4>{perk.title}</h4>
                       <p>{perk.desc}</p>
@@ -66,11 +66,11 @@ const Driver = () => {
             </div>
 
             <div className="docs-box mt-8">
-              <h3 className="docs-title"><FileText size={18} color="#F7941D" /> Documents Required for Verification</h3>
+              <h3 className="docs-title"><FileText size={18} color="#FF7000" /> Documents Required for Verification</h3>
               <div className="docs-list">
                 {requiredDocs.map((doc, idx) => (
                   <div key={idx} className="doc-item">
-                    <CheckCircle2 size={16} color="#F7941D" />
+                    <CheckCircle2 size={16} color="#FF7000" />
                     <span>{doc}</span>
                   </div>
                 ))}
@@ -85,7 +85,7 @@ const Driver = () => {
 
             {submitted ? (
               <div className="form-success text-center py-6">
-                <CheckCircle2 size={50} color="#F7941D" className="mx-auto mb-4" />
+                <CheckCircle2 size={50} color="#FF7000" className="mx-auto mb-4" />
                 <h4 className="text-xl font-bold text-white mb-2">Registration Submitted!</h4>
                 <p className="text-gray-300 text-sm">
                   Our Driver Onboarding Center will call <strong>{phone}</strong> to schedule document verification.
@@ -183,8 +183,8 @@ const Driver = () => {
           }
 
           .docs-box {
-            background: #07152B;
-            border: 1px solid rgba(247, 148, 29, 0.3);
+            background: #00133A;
+            border: 1px solid rgba(255, 112, 0, 0.3);
             border-radius: 12px;
             padding: 20px;
             color: #FFFFFF;
@@ -193,7 +193,7 @@ const Driver = () => {
           .docs-title {
             font-size: 16px;
             font-weight: 700;
-            color: #F7941D;
+            color: #FF7000;
             margin-bottom: 14px;
             display: flex;
             align-items: center;
@@ -215,8 +215,8 @@ const Driver = () => {
           }
 
           .driver-form-card {
-            background: #0C1B30;
-            border: 1px solid rgba(247, 148, 29, 0.3);
+            background: #002B60;
+            border: 1px solid rgba(255, 112, 0, 0.3);
             border-radius: 16px;
             padding: 32px;
             color: #FFFFFF;

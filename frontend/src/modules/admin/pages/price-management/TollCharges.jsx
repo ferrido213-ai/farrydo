@@ -394,7 +394,7 @@ const RoutePreviewMap = ({ result }) => {
       onLoad={setMap}
       options={{ streetViewControl: false, mapTypeControl: false }}
     >
-      {path.length ? <PolylineF path={path} options={{ strokeColor: '#4F46E5', strokeWeight: 3 }} /> : null}
+      {path.length ? <PolylineF path={path} options={{ strokeColor: '#002B60', strokeWeight: 3 }} /> : null}
       {(result.plazas || []).map((p) => <MarkerF key={p.id} position={{ lat: p.lat, lng: p.lng }} title={p.name} />)}
     </GoogleMap>
   );

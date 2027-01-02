@@ -185,6 +185,36 @@ const OwnerFormPanel = ({
                   <ChevronDown className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-gray-600" size={16} />
                 </div>
               </div>
+
+              <div>
+                <label htmlFor="owner-commission" className={adminLabelClass}>Ferrido commission on this owner's rides</label>
+                <div className="flex gap-2">
+                  <select
+                    aria-label="Commission type"
+                    value={String(formData.commission_type || '1')}
+                    onChange={(event) => setFormData({ ...formData, commission_type: event.target.value })}
+                    className={`${adminInputClass} !w-24 shrink-0`}
+                  >
+                    <option value="1">%</option>
+                    <option value="2">₹</option>
+                  </select>
+                  <input
+                    id="owner-commission"
+                    type="number"
+                    min="0"
+                    max={String(formData.commission_type || '1') === '1' ? 100 : undefined}
+                    step="any"
+                    value={formData.commission_value ?? ''}
+                    onChange={(event) => setFormData({ ...formData, commission_value: event.target.value })}
+                    placeholder="Same as Set Price"
+                    className={adminInputClass}
+                  />
+                </div>
+                <p className="mt-1.5 text-xs text-gray-500">
+                  Used instead of the driver commission for all drivers of this owner. 0 means no commission. Leave
+                  empty to use the driver commission from Set Price. A driver with an active pass pays no commission.
+                </p>
+              </div>
           </div>
 
           <div className="flex justify-end pt-2">

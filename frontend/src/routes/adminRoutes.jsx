@@ -110,6 +110,10 @@ import {
   AdminPromoCodes,
   AdminReferralDashboard,
   AdminReferralTranslation,
+  AdminRewardSettings,
+  AdminRewardLevels,
+  AdminRewardClaims,
+  AdminDriverChallenges,
   AdminRentalBookingRequests,
   AdminRentalCommissionManager,
   AdminRentalPackageTypes,
@@ -281,6 +285,10 @@ const adminRoutes = (
       <Route path="referrals/user-settings" element={<AdminUserReferralSettings />} />
       <Route path="referrals/driver-settings" element={<AdminDriverReferralSettings />} />
       <Route path="referrals/translation" element={<AdminReferralTranslation />} />
+      <Route path="rewards/settings" element={<AdminRewardSettings />} />
+      <Route path="rewards/levels" element={<AdminRewardLevels />} />
+      <Route path="rewards/claims" element={<AdminRewardClaims />} />
+      <Route path="driver-challenges" element={<AdminDriverChallenges />} />
       <Route path="promotions/promo-codes" element={<AdminPromoCodes />} />
       <Route path="promotions/promo-codes/create" element={<AdminPromoCodes />} />
       <Route path="promotions/promo-codes/edit/:id" element={<AdminPromoCodes />} />

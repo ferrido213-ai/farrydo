@@ -234,8 +234,8 @@ const ReferralDashboard = () => {
                           <svg className="w-full h-full" viewBox="0 0 1000 300">
                              <defs>
                                 <linearGradient id="lineGrad" x1="0" y1="0" x2="0" y2="1">
-                                   <stop offset="0%" stopColor="#4F46E5" stopOpacity="0.2" />
-                                   <stop offset="100%" stopColor="#4F46E5" stopOpacity="0" />
+                                   <stop offset="0%" stopColor="#002B60" stopOpacity="0.2" />
+                                   <stop offset="100%" stopColor="#002B60" stopOpacity="0" />
                                 </linearGradient>
                              </defs>
                              <path 
@@ -245,7 +245,7 @@ const ReferralDashboard = () => {
                              <path 
                                d="M0,250 Q100,200 200,220 T400,150 T600,100 T800,120 T1000,50" 
                                fill="none" 
-                               stroke="#4F46E5" 
+                               stroke="#002B60" 
                                strokeWidth="8" 
                                strokeLinecap="round"
                              />

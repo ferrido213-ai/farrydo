@@ -1,3 +1,4 @@
+import { bonusForTopUp, getTopUpBonusConfig } from '../../services/topUpBonusService.js';
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { Env, StandardCheckoutClient, StandardCheckoutPayRequest, PrefillUserLoginDetails } from '@phonepe-pg/pg-sdk-node';
@@ -2436,6 +2437,41 @@ export const createRazorpayWalletTopupOrder = async (req, res) => {
   });
 };
 
+/**
+ * Credits the bonus for a paid top-up. One updateOne both claims and pays, so it
+ * is paid once per payment, or once per rider when set to first top-up only.
+ * Added to cashbackBalance too: it can pay for rides but not be transferred out.
+ */
+const creditUserTopUpBonus = async ({ userId, amount, paymentId }) => {
+  try {
+    const config = await getTopUpBonusConfig('user');
+    const bonus = bonusForTopUp(config, amount);
+    if (!bonus || !paymentId) return;
+
+    await UserWallet.updateOne(
+      {
+        userId,
+        topUpBonusPaymentIds: { $ne: paymentId },
+        ...(config.firstOnly ? { topUpBonusGrantedAt: null } : {}),
+      },
+      {
+        $inc: { balance: bonus, cashbackBalance: bonus },
+        $set: { topUpBonusGrantedAt: new Date() },
+        $push: {
+          topUpBonusPaymentIds: { $each: [paymentId], $slice: -50 },
+          transactions: {
+            $each: [{ kind: 'credit', amount: bonus, title: 'Top-up Bonus', provider: 'bonus' }],
+            $slice: -50,
+          },
+        },
+      },
+    );
+  } catch (error) {
+    // The rider's own money is already in; a bonus problem must not fail that.
+    console.error('Rider top-up bonus failed', String(userId), error.message);
+  }
+};
+
 const verifyAndApplyUserRazorpayWalletTopup = async ({
   orderId,
   paymentId,
@@ -2512,6 +2548,7 @@ const verifyAndApplyUserRazorpayWalletTopup = async ({
         $push: { transactions: { $each: [tx], $slice: -50 } },
       },
     );
+    await creditUserTopUpBonus({ userId: effectiveUserId, amount, paymentId: normalizedPaymentId });
   }
 
   const wallet = await UserWallet.findOne({ userId: effectiveUserId })
@@ -2948,6 +2985,7 @@ export const verifyPhonePeWalletTopup = async (req, res) => {
           $push: { transactions: { $each: [tx], $slice: -50 } },
         },
       );
+      await creditUserTopUpBonus({ userId, amount, paymentId });
     }
 
     const wallet = await UserWallet.findOne({ userId })

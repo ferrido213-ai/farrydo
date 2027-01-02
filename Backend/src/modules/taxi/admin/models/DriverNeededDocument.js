@@ -48,7 +48,7 @@ const driverNeededDocumentSchema = new mongoose.Schema(
     },
     verification_type: {
       type: String,
-      enum: ['none', 'driving_license', 'pan', 'gstin', 'rc'],
+      enum: ['none', 'driving_license', 'pan', 'gstin', 'rc', 'bank_account'],
       default: 'none',
       trim: true,
       index: true,
@@ -58,6 +58,13 @@ const driverNeededDocumentSchema = new mongoose.Schema(
       default: false,
     },
     is_required: {
+      type: Boolean,
+      default: false,
+    },
+    // Marks an upload template as a VEHICLE document (RC / insurance / PUC) vs a
+    // personal one (licence / PAN). The post-signup "add vehicle" flow asks only
+    // for the vehicle documents.
+    is_vehicle_document: {
       type: Boolean,
       default: false,
     },

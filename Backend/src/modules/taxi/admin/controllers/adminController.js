@@ -487,6 +487,30 @@ export const getDriverProfileChangeCount = asyncHandler(async (req, res) => {
   ok(res, await adminService.countPendingDriverProfileChanges(req.auth?.admin));
 });
 
+export const getSidebarCounts = asyncHandler(async (_req, res) => {
+  ok(res, await adminService.getSidebarCounts());
+});
+
+export const getDriverRegistrationCount = asyncHandler(async (req, res) => {
+  ok(res, await adminService.countPendingDriverRegistrations(req.auth?.admin));
+});
+
+export const getPendingDriverWithdrawalCount = asyncHandler(async (req, res) => {
+  ok(res, await adminService.countPendingDriverWithdrawals(req.auth?.admin));
+});
+
+export const getRecentPayments = asyncHandler(async (req, res) => {
+  ok(res, await adminService.getRecentPayments(req.auth?.admin, { limit: req.query.limit }));
+});
+
+export const getDriverActivityFeed = asyncHandler(async (req, res) => {
+  ok(res, await adminService.getDriverActivityFeed(req.auth?.admin, { limit: req.query.limit }));
+});
+
+export const reviewDriverVehicle = asyncHandler(async (req, res) =>
+  ok(res, await adminService.reviewDriverVehicle(req.params.id, req.params.vehicleId, req.body, req.auth?.admin)),
+);
+
 export const getDriverRatings = asyncHandler(async (req, res) =>
   ok(res, await adminService.listDriverRatings(req.query)),
 );
@@ -1373,7 +1397,7 @@ export const cancelAdminBusBookingSeats = asyncHandler(async (req, res) => {
     bookingId: booking._id,
   });
   if (remainingActiveSeatCount <= 0) {
-    await cancelAndRefundFoodForBooking(booking, { reason: 'Cancelled by ZI Bus admin', by: 'admin' });
+    await cancelAndRefundFoodForBooking(booking, { reason: 'Cancelled by Ferrido Bus admin', by: 'admin' });
   }
 
   const hydratedBooking = await BusBooking.findById(booking._id)

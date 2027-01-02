@@ -1693,12 +1693,6 @@ const SelectVehicle = () => {
   const applyPromoCode = async (rawCode) => {
     const code = String(rawCode || '').trim().toUpperCase();
 
-    if (!serviceLocationId) {
-      setPromoError('Pickup zone is missing for this ride.');
-      setPromoFeedback('');
-      return false;
-    }
-
     if (!selectedVehicle) {
       setPromoError('Select a vehicle before applying a coupon.');
       setPromoFeedback('');
@@ -1719,7 +1713,10 @@ const SelectVehicle = () => {
       const response = await userService.validatePromo({
         code,
         fare: Number(selectedVehicle.price || 0),
-        service_location_id: serviceLocationId,
+        service_location_id: serviceLocationId || undefined,
+        // Without a zone the server works out the city from the pickup.
+        lat: Number(pickupCoords?.[1]),
+        lng: Number(pickupCoords?.[0]),
         transport_type: resolvedTransportType,
       });
       const payload = unwrap(response);

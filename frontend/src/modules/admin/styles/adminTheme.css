@@ -1,11 +1,14 @@
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
 
 .redigo-admin-root {
-  --admin-sidebar: #05070D;
-  --admin-accent: #FFC400;
+  /* Ferrido brand colours (logo colour guide): deep navy #001B49, navy #002B60,
+     orange #FF7000, bright orange #FF8900, golden orange #FFAA00, cool light
+     gray #EBEFF6, soft shadow gray #CDD3DE. */
+  --admin-sidebar: #001B49;
+  --admin-accent: #FF7000;
   --admin-bg: #F6F8FC;
   --admin-card: #FFFFFF;
-  --admin-text: #0B1220;
+  --admin-text: #001B49;
   --admin-text-secondary: #64748B;
   --admin-border: #E5E7EB;
 
@@ -43,6 +46,37 @@
      button out of reach. The end frame is no movement and full opacity, which
      is how the element looks without the animation anyway. */
   animation: adminFadeUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards !important;
+}
+
+/* The admin pages use Tailwind's yellow as their accent and indigo as their
+   second colour, in several hundred places. Rather than rewrite every class,
+   both scales are redefined to the Ferrido orange and navy while an admin page
+   is on screen. :root:has() also reaches modals and toasts rendered outside the
+   admin root; the rider app and the website keep Tailwind's own colours. */
+:root:has(.redigo-admin-root) {
+  --color-yellow-50: #FFF5EB;
+  --color-yellow-100: #FFE7CC;
+  --color-yellow-200: #FFCF99;
+  --color-yellow-300: #FFAA00;
+  --color-yellow-400: #FF7000;
+  --color-yellow-500: #E86400;
+  --color-yellow-600: #C75500;
+  --color-yellow-700: #A34600;
+  --color-yellow-800: #803700;
+  --color-yellow-900: #662C00;
+  --color-yellow-950: #401B00;
+
+  --color-indigo-50: #EEF2F9;
+  --color-indigo-100: #DCE4F1;
+  --color-indigo-200: #B8C7E0;
+  --color-indigo-300: #8AA1C9;
+  --color-indigo-400: #4E6FA3;
+  --color-indigo-500: #1D4580;
+  --color-indigo-600: #002B60;
+  --color-indigo-700: #001B49;
+  --color-indigo-800: #00163C;
+  --color-indigo-900: #001130;
+  --color-indigo-950: #000B20;
 }
 
 @keyframes adminFadeUp {
@@ -166,6 +200,19 @@
   width: 3.5px !important;
   background-color: var(--admin-accent) !important;
   border-radius: 9999px !important;
+}
+
+/* Headings on the navy sidebar and on the coloured dashboard cards: the rule
+   above would draw them navy-on-navy with an accent bar in front. */
+.redigo-admin-root aside h3,
+.redigo-admin-root .admin-kpi-value {
+  color: #FFFFFF !important;
+  padding-left: 0 !important;
+}
+
+.redigo-admin-root aside h3::before,
+.redigo-admin-root .admin-kpi-value::before {
+  content: none !important;
 }
 
 /* 4. Small Labels */
@@ -399,14 +446,14 @@
 
 .redigo-admin-root aside .active {
   background-color: var(--admin-accent) !important;
-  color: #05070D !important;
+  color: #001B49 !important;
   font-weight: 700 !important;
-  box-shadow: 0 1px 3px 0 rgba(255, 196, 0, 0.2) !important;
+  box-shadow: 0 1px 3px 0 rgba(255, 112, 0, 0.2) !important;
 }
 
 .redigo-admin-root aside .active svg {
   opacity: 1 !important;
-  color: #05070D !important;
+  color: #001B49 !important;
 }
 
 .redigo-admin-root aside .active span {
@@ -454,7 +501,7 @@
 
 .redigo-admin-root .admin-btn-primary {
   background-color: var(--admin-accent) !important;
-  color: #05070D !important;
+  color: #001B49 !important;
   font-weight: 500 !important;
   padding: 0.5rem 1rem !important;
   border-radius: 6px !important;
@@ -645,10 +692,10 @@
 .redigo-admin-root input[type='search']:focus,
 .redigo-admin-root select:focus,
 .redigo-admin-root textarea:focus {
-  border-color: #4f46e5 !important;
+  border-color: #002B60 !important;
   outline: 2px solid transparent !important;
   outline-offset: 2px !important;
-  box-shadow: 0 0 0 1px #4f46e5 !important;
+  box-shadow: 0 0 0 1px #002B60 !important;
 }
 
 /* Card radius: components use rounded-xl, rounded-2xl and rounded-[28px]

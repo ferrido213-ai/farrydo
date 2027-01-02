@@ -79,6 +79,7 @@ import {
   createPoolingBooking,
   getMyPoolingBookings
 } from '../controllers/poolingController.js';
+import { DELIVERY_CATEGORIES } from '../../admin/data/deliveryCategories.js';
 import { getAppBootstrap, getAppModules, getGeneralSettingsCategory, getGoodsTypes, getPublicRentalVehicleCatalog, getPublicVehicleTypeCatalog, getPublicLandingContent, getPublicLegalContent, submitWebsiteEnquiry } from '../../admin/controllers/adminController.js';
 import { getPublicCancellationReasons } from '../../admin/controllers/cancellationReasonController.js';
 import { getOutstationTolls } from '../../admin/controllers/tollController.js';
@@ -94,6 +95,9 @@ userRouter.get('/cancellation-reasons', getPublicCancellationReasons);
 userRouter.get('/intercity-packages', asyncHandler(getIntercityPackageCatalog));
 userRouter.get('/goods-types', asyncHandler(getGoodsTypes));
 userRouter.get('/vehicle-types', asyncHandler(getPublicVehicleTypeCatalog));
+userRouter.get('/delivery-categories', (_req, res) => {
+  res.json({ success: true, data: { results: DELIVERY_CATEGORIES } });
+});
 userRouter.get('/landing-content', asyncHandler(getPublicLandingContent));
 // Marker art for the map. The controller has existed since the marker work
 // landed but was never routed, so both apps 404'd and silently fell back to

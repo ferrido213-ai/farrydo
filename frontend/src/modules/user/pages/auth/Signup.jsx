@@ -12,6 +12,16 @@ import { toast } from 'react-hot-toast';
 const PENDING_SIGNUP_PHONE_KEY = 'pendingUserSignupPhone';
 const PENDING_SIGNUP_REFERRAL_CODE_KEY = 'pendingUserSignupReferralCode';
 const PENDING_SIGNUP_EMPLOYEE_CODE_KEY = 'pendingUserSignupEmployeeCode';
+// Profile typed before the phone was verified, kept across the OTP screen.
+const PENDING_SIGNUP_PROFILE_KEY = 'pendingUserSignupProfile';
+
+const readSignupDraft = () => {
+  try {
+    return JSON.parse(sessionStorage.getItem(PENDING_SIGNUP_PROFILE_KEY) || 'null') || null;
+  } catch {
+    return null;
+  }
+};
 
 const syncPushTokens = () => {
   window.__flushNativeFcmToken?.().catch?.(() => { });
@@ -44,13 +54,14 @@ const Signup = () => {
     ? sessionStorage.getItem(PENDING_SIGNUP_EMPLOYEE_CODE_KEY) || ''
     : '';
   const initialPhone = String(location.state?.phone || preservedPhone || '').replace(/\D/g, '').slice(-10);
+  const signupDraft = typeof window !== 'undefined' ? readSignupDraft() : null;
 
   const [formData, setFormData] = useState({
     phone: initialPhone,
-    name: '',
-    email: '',
-    gender: 'prefer-not-to-say',
-    profileImage: '',
+    name: signupDraft?.name || '',
+    email: signupDraft?.email || '',
+    gender: signupDraft?.gender || 'prefer-not-to-say',
+    profileImage: signupDraft?.profileImage || '',
     referralCode: String(location.state?.referralCode || referralCodeFromQuery || preservedReferralCode || '').trim().toUpperCase(),
     employeeCode: String(location.state?.employeeCode || employeeCodeFromQuery || preservedEmployeeCode || '').trim().toUpperCase(),
   });
@@ -62,22 +73,28 @@ const Signup = () => {
   const [otpSending, setOtpSending] = useState(false);
   const fileInputRef = useRef(null);
 
-  const appName = settings.general?.app_name || 'Appzeto 24';
+  const appName = settings.general?.app_name || 'Ferrido';
   const appLogo = settings.general?.logo || settings.customization?.logo || settings.general?.favicon || '';
 
   const isValidPhone = /^\d{10}$/.test(formData.phone);
   const showHelperText = formData.phone.length > 0 && formData.phone.length < 10;
-  const hasVerifiedSignupContext = Boolean(location.state?.otpVerified) || Boolean(preservedPhone);
-  const [step, setStep] = useState(() => (hasVerifiedSignupContext ? 'profile' : 'phone'));
+  // Register opens the profile form straight away. A phone that is not verified
+  // yet gets its OTP when the form is submitted, and the account is created on
+  // the way back from the OTP screen.
+  const [phoneVerified, setPhoneVerified] = useState(
+    () => Boolean(location.state?.otpVerified) || Boolean(preservedPhone),
+  );
+  const [step, setStep] = useState('profile');
+  const autoSubmittedRef = useRef(false);
 
   const [showPermissions, setShowPermissions] = useState(false);
   const [permissionStep, setPermissionStep] = useState('location');
 
   useEffect(() => {
-    if (step === 'profile' && isValidPhone) {
+    if (phoneVerified && isValidPhone) {
       sessionStorage.setItem(PENDING_SIGNUP_PHONE_KEY, formData.phone);
     }
-  }, [formData.phone, isValidPhone, step]);
+  }, [formData.phone, isValidPhone, phoneVerified]);
 
   useEffect(() => {
     const normalizedReferralCode = String(formData.referralCode || '').trim().toUpperCase();
@@ -100,6 +117,7 @@ const Signup = () => {
   useEffect(() => {
     if (location.state?.otpVerified) {
       setStep('profile');
+      setPhoneVerified(true);
     }
   }, [location.state?.otpVerified]);
 
@@ -207,6 +225,17 @@ const Signup = () => {
       return;
     }
 
+    if (!phoneVerified) {
+      sessionStorage.setItem(PENDING_SIGNUP_PROFILE_KEY, JSON.stringify({
+        name: formData.name,
+        email: formData.email,
+        gender: formData.gender,
+        profileImage: formData.profileImage,
+      }));
+      await handleStartSignup();
+      return;
+    }
+
     setLoading(true);
     setError('');
 
@@ -232,6 +261,7 @@ const Signup = () => {
       sessionStorage.removeItem(PENDING_SIGNUP_PHONE_KEY);
       sessionStorage.removeItem(PENDING_SIGNUP_REFERRAL_CODE_KEY);
       sessionStorage.removeItem(PENDING_SIGNUP_EMPLOYEE_CODE_KEY);
+      sessionStorage.removeItem(PENDING_SIGNUP_PROFILE_KEY);
 
       // Success signup goes to permission sequence
       setTimeout(() => setShowPermissions(true), 800);
@@ -240,7 +270,7 @@ const Signup = () => {
 
       if (message === 'OTP session not found' || message === 'Verify OTP before signup' || message === 'OTP session expired') {
         sessionStorage.removeItem(PENDING_SIGNUP_PHONE_KEY);
-        setStep('phone');
+        setPhoneVerified(false);
         setError('Your verification session expired. Please request a fresh OTP to continue.');
         toast.error('Session expired. Please request OTP again.');
         return;
@@ -415,7 +445,7 @@ const Signup = () => {
             <span className="login-accent-text">
               {step === 'profile' ? 'Complete Profile' : 'Start Journey'}
             </span> <br />
-            Standard with Appzeto
+            Standard with {appName}
           </h1>
         </div>
       </div>
@@ -585,13 +615,21 @@ const Signup = () => {
                       <input
                         type="tel"
                         value={formData.phone}
-                        readOnly
-                        aria-readonly="true"
-                        className="flex-1 bg-transparent border-none p-0 text-base font-bold login-subtitle outline-none cursor-not-allowed"
+                        readOnly={phoneVerified}
+                        aria-readonly={phoneVerified ? 'true' : undefined}
+                        inputMode="numeric"
+                        placeholder="10-digit mobile number"
+                        onChange={(e) => {
+                          if (phoneVerified) return;
+                          setFormData((prev) => ({ ...prev, phone: e.target.value.replace(/\D/g, '').slice(0, 10) }));
+                        }}
+                        className={`flex-1 bg-transparent border-none p-0 text-base font-bold login-subtitle outline-none ${phoneVerified ? 'cursor-not-allowed' : ''}`}
                       />
-                      <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-emerald-500 border border-emerald-500/20">
-                        Verified
-                      </span>
+                      {phoneVerified ? (
+                        <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-emerald-500 border border-emerald-500/20">
+                          Verified
+                        </span>
+                      ) : null}
                     </div>
                   </div>
 
@@ -694,14 +732,14 @@ const Signup = () => {
                     whileHover={{ y: -2 }}
                     whileTap={{ scale: 0.98 }}
                     type="submit"
-                    disabled={!formData.name.trim() || !isValidPhone || loading || photoUploading}
+                    disabled={!formData.name.trim() || !isValidPhone || loading || otpSending || photoUploading}
                     className="login-button flex items-center justify-center gap-3 cursor-pointer"
                   >
-                    {loading ? (
+                    {loading || otpSending ? (
                       <div className="h-6 w-6 border-4 border-slate-950/20 border-t-slate-950 rounded-full animate-spin" />
                     ) : (
                       <>
-                        <span>Let's Go!</span>
+                        <span>{phoneVerified ? "Let's Go!" : 'Verify & Register'}</span>
                         <ChevronRight size={24} strokeWidth={4} />
                       </>
                     )}

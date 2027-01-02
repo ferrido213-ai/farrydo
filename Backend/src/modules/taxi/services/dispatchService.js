@@ -38,14 +38,16 @@ const NO_DRIVER_CANCEL_REASON = 'No driver accepted your ride in time, so it was
 const LATE_DRIVER_NOTIFICATION_COOLDOWN_MS = 10_000;
 
 /// How long before a scheduled ride's pickup time the search for a driver
-/// begins. A scheduled trip should already have a captain assigned by the time
-/// the rider is due to leave, so dispatch fires this many minutes early rather
-/// than exactly at pickup. Override with SCHEDULED_DISPATCH_LEAD_MINUTES.
+/// begins. Zero by the owner's choice: drivers ring at the time the rider picked,
+/// never when the trip is booked. Any lead would ring a trip booked for sooner
+/// than that straight away. Override with SCHEDULED_DISPATCH_LEAD_MINUTES.
 const SCHEDULED_DISPATCH_LEAD_MINUTES = Math.max(
   0,
-  Number(process.env.SCHEDULED_DISPATCH_LEAD_MINUTES ?? 15) || 0,
+  Number(process.env.SCHEDULED_DISPATCH_LEAD_MINUTES ?? 0) || 0,
 );
 const SCHEDULED_DISPATCH_LEAD_MS = SCHEDULED_DISPATCH_LEAD_MINUTES * 60 * 1000;
+/// setTimeout fires at once for anything longer than this (about 24 days).
+const MAX_TIMER_MS = 2_147_483_647;
 
 const roundMoney = (value) => Math.round((Number(value || 0) + Number.EPSILON) * 100) / 100;
 
@@ -795,6 +797,14 @@ const emitRideRequestToDrivers = async ({
       scheduledAt: ride.scheduledAt || null,
       estimatedDistanceMeters: ride.estimatedDistanceMeters || 0,
       estimatedDurationMinutes: ride.estimatedDurationMinutes || 0,
+      // Straight-line metres from THIS driver to the pickup, so the offer card
+      // can show how far away the pickup is. Computed per driver because each
+      // one is in a different place. Null when either coordinate is missing,
+      // which the app renders as a dash rather than a guessed distance.
+      pickupDistanceMeters: distanceBetweenCoordsMeters(
+        driver?.location?.coordinates,
+        ride.pickupLocation?.coordinates,
+      ),
       vehicleTypeId: ride.vehicleTypeId ? String(ride.vehicleTypeId) : null,
       vehicleTypeIds: dispatchVehicleTypeIds,
       vehicleLabel,
@@ -1356,6 +1366,38 @@ const getAttemptRadiusMeters = (baseDistanceMeters, attemptIndex) => {
   return Math.round(safeBaseDistance * growthMultiplier);
 };
 
+/// Whether a scheduled ride should ring drivers who already missed it. Its
+/// customer booked ahead and is not watching the search, so one short ring per
+/// driver loses the trip. Drivers ring again about once a minute until the
+/// search ends; the search itself only starts at the scheduled time.
+const SCHEDULED_RING_AGAIN_MS = 60 * 1000;
+const shouldRingAgain = (ride, attemptIndex, retryDelayMs) =>
+  Boolean(ride?.scheduledAt) &&
+  new Date(ride.scheduledAt).getTime() <= Date.now() &&
+  attemptIndex > 0 &&
+  attemptIndex % Math.max(1, Math.ceil(SCHEDULED_RING_AGAIN_MS / retryDelayMs)) === 0;
+
+/// A scheduled ride is searched for until its pickup time, in rounds, instead of
+/// being cancelled after the first one. Only inside the lead window: a scheduled
+/// bidding ride is offered as soon as it is booked, and must not keep ringing
+/// drivers for days.
+const shouldSearchAnotherRound = (ride) => {
+  const msUntilPickup = ride?.scheduledAt ? new Date(ride.scheduledAt).getTime() - Date.now() : NaN;
+  return msUntilPickup > 0 && msUntilPickup <= SCHEDULED_DISPATCH_LEAD_MS;
+};
+
+/// Starts the search over, ringing the drivers who missed it last time. Drivers
+/// who declined stay excluded.
+const startNextSearchRound = async (rideId) => {
+  closeDriverRequestWindow(rideId, getDispatchState(rideId).driverIds);
+  saveDispatchState(rideId, { radiusIndex: 0, driverIds: [], notifiedDriverIds: [], timer: null });
+  await Ride.updateOne(
+    { _id: rideId },
+    { $set: { 'dispatchTracking.notifiedDriverIds': [] } },
+  ).catch(() => null);
+  await dispatchAttempt(rideId, 0);
+};
+
 const dispatchAttempt = async (rideId, attemptIndex = 0) => {
   const ownsDispatch = await ensureDispatchLease(rideId);
   if (!ownsDispatch) {
@@ -1394,16 +1436,21 @@ const dispatchAttempt = async (rideId, attemptIndex = 0) => {
       : radius;
 
     const rejectedDriverIds = new Set(dispatchState.rejectedDriverIds);
-    const notifiedDriverIds = new Set(dispatchState.notifiedDriverIds);
-    const availableDrivers = drivers.filter((driver) => {
-      const driverId = String(driver._id);
-      return !rejectedDriverIds.has(driverId) && !notifiedDriverIds.has(driverId);
-    });
+    const willingDrivers = drivers.filter((driver) => !rejectedDriverIds.has(String(driver._id)));
+    let previouslyNotifiedDriverIds = dispatchState.notifiedDriverIds;
+    let availableDrivers = willingDrivers.filter(
+      (driver) => !previouslyNotifiedDriverIds.includes(String(driver._id)),
+    );
+    if (!availableDrivers.length && willingDrivers.length && shouldRingAgain(ride, attemptIndex, dispatchConfig.retryDelayMs)) {
+      previouslyNotifiedDriverIds = [];
+      availableDrivers = willingDrivers;
+      await Ride.updateOne({ _id: rideId }, { $set: { 'dispatchTracking.notifiedDriverIds': [] } });
+    }
     const targetDrivers = dispatchConfig.dispatchType === 'broadcast'
       ? availableDrivers
       : availableDrivers.slice(0, 1);
     const nextNotifiedDriverIds = [
-      ...dispatchState.notifiedDriverIds,
+      ...previouslyNotifiedDriverIds,
       ...targetDrivers.map((driver) => String(driver._id)),
     ];
 
@@ -1440,8 +1487,16 @@ const dispatchAttempt = async (rideId, attemptIndex = 0) => {
     });
 
     if (attemptIndex >= dispatchConfig.maxAttempts - 1) {
-      // Final attempt waits one more cycle before the ride is closed as unmatched.
+      // Final attempt waits one more cycle before the ride is closed as unmatched,
+      // or searched for again when it is scheduled and not yet due.
+      const searchAgain = shouldSearchAnotherRound(ride);
       const timer = setTimeout(() => {
+        if (searchAgain) {
+          startNextSearchRound(rideId)
+            .catch((error) => console.error('Scheduled search round failed', error));
+          return;
+        }
+
         closeRideAsUnmatched(rideId)
           .catch((error) => console.error('Failed to mark ride unmatched', error))
           .finally(() => stopDispatchFlow(rideId));
@@ -1509,10 +1564,8 @@ export const startDispatchFlow = async (ride, { forceRestart = false } = {}) => 
   }
 
   const scheduledAt = ride?.scheduledAt ? new Date(ride.scheduledAt) : null;
-  // Start searching a lead window before the scheduled pickup, so a captain is
-  // lined up ahead of time instead of only when the trip is already due. If the
-  // lead window has already passed (e.g. a trip booked for 10 minutes out),
-  // delayMs goes <= 0 and we fall through to dispatching immediately.
+  // Wait for the scheduled time (less any lead). If it has already passed, for
+  // example after a restart, delayMs is <= 0 and we dispatch immediately.
   const delayMs = scheduledAt
     ? scheduledAt.getTime() - SCHEDULED_DISPATCH_LEAD_MS - Date.now()
     : 0;
@@ -1523,10 +1576,16 @@ export const startDispatchFlow = async (ride, { forceRestart = false } = {}) => 
     const rideId = String(ride._id);
     const timer = setTimeout(() => {
       scheduledDispatchTimers.delete(rideId);
+      if (delayMs > MAX_TIMER_MS) {
+        startDispatchFlow(ride, { forceRestart: true }).catch((error) => {
+          console.error('Scheduled dispatch failed', error);
+        });
+        return;
+      }
       dispatchAttempt(ride._id, 0).catch((error) => {
         console.error('Scheduled dispatch failed', error);
       });
-    }, delayMs);
+    }, Math.min(delayMs, MAX_TIMER_MS));
 
     scheduledDispatchTimers.set(rideId, timer);
     return;

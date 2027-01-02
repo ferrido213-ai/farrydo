@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Loader2, Mail, Phone, RefreshCw } from 'lucide-react';
 import { adminService } from '../../services/adminService';
+import { notifyAdminDataChanged, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 
 /**
  * Leads captured from the public marketing forms.
@@ -41,8 +42,8 @@ export default function WebsiteEnquiries() {
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const response = await adminService.getWebsiteEnquiries({
         type: type || undefined,
@@ -53,11 +54,13 @@ export default function WebsiteEnquiries() {
       setRows(Array.isArray(data.results) ? data.results : []);
       setNewCount(Number(data.newCount) || 0);
     } catch (error) {
-      toast.error(error?.response?.data?.message || 'Could not load enquiries');
+      if (!silent) toast.error(error?.response?.data?.message || 'Could not load enquiries');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [type, status]);
+
+  useAdminAutoRefresh(() => load({ silent: true }));
 
   useEffect(() => { load(); }, [load]);
 
@@ -66,6 +69,8 @@ export default function WebsiteEnquiries() {
       await adminService.updateWebsiteEnquiry(row._id, { status: nextStatus });
       setRows((previous) => previous.map((item) => (item._id === row._id ? { ...item, status: nextStatus } : item)));
       if (row.status === 'new' && nextStatus !== 'new') setNewCount((n) => Math.max(0, n - 1));
+      // The sidebar badge counts new enquiries; update it now, not on its next poll.
+      notifyAdminDataChanged();
       toast.success(`Marked ${nextStatus}`);
     } catch (error) {
       toast.error(error?.response?.data?.message || 'Could not update');

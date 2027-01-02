@@ -19,6 +19,7 @@ const initialDocumentForm = {
   verification_type: 'none',
   is_editable: false,
   is_required: false,
+  is_vehicle_document: false,
   active: true,
 };
 
@@ -159,6 +160,7 @@ const fromDocumentResponse = (payload = {}) => ({
   verification_type: payload.verification_type || 'none',
   is_editable: normalizeBooleanLike(payload.is_editable, false),
   is_required: normalizeBooleanLike(payload.is_required, false),
+  is_vehicle_document: normalizeBooleanLike(payload.is_vehicle_document, false),
   active: normalizeBooleanLike(payload.active, true),
 });
 
@@ -332,6 +334,7 @@ const DriverDocumentForm = () => {
           verification_type: documentForm.verification_type || 'none',
           is_editable: Boolean(documentForm.is_editable),
           is_required: Boolean(documentForm.is_required),
+          is_vehicle_document: Boolean(documentForm.is_vehicle_document),
           active: Boolean(documentForm.active),
         };
 
@@ -743,6 +746,15 @@ const DriverDocumentForm = () => {
                   />
                   Is Required?
                 </label>
+                <label className="flex items-center gap-2 text-sm font-semibold text-gray-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="w-4 h-4 text-yellow-500 border-gray-300 rounded focus:ring-yellow-400 cursor-pointer"
+                    checked={documentForm.is_vehicle_document}
+                    onChange={(event) => handleDocumentChange('is_vehicle_document', event.target.checked)}
+                  />
+                  Ask in My Vehicle?
+                </label>
                 <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
                   <input
                     type="checkbox"
@@ -755,6 +767,9 @@ const DriverDocumentForm = () => {
               </div>
               <p className="mt-3 text-xs text-gray-500">
                 When required is enabled, this document must be completed in the signup flow before registration can finish.
+              </p>
+              <p className="mt-2 text-xs text-gray-500">
+                With "Ask in My Vehicle" on, the driver app also asks for this document when a driver adds a vehicle from My Vehicle.
               </p>
               <p className="mt-2 text-xs text-gray-500">
                 Pick a verification mapping for documents like Driving License, PAN, GST, or RC so the driver app shows the matching RechargeKit verify action automatically.

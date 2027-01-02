@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import AdminPageHeader from '../../components/ui/AdminPageHeader';
+import { ADMIN_TOPICS, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
+import { adminService } from '../../services/adminService';
 
 const StatCard = ({ icon: Icon, label, value, color, onViewAll }) => (
   <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
@@ -54,32 +56,30 @@ const OwnerDashboard = () => {
   const [isLoading, setIsLoading] = React.useState(true);
   const [error, setError] = React.useState(null);
 
+  const fetchDashboard = async ({ silent = false } = {}) => {
+    try {
+      if (!silent) setIsLoading(true);
+      // The panel's API client sends the admin's own login. This used to read
+      // localStorage 'token' (unset for admins) and fall back to a super-admin
+      // token hard-coded here, so the request failed and every KPI showed 0.
+      const response = await adminService.getOwnerDashboard();
+      setData(response?.data || response || null);
+      setError(null);
+    } catch (err) {
+      if (!silent) setError(err?.response?.data?.message || err?.message || 'Could not load the owner dashboard');
+    } finally {
+      if (!silent) setIsLoading(false);
+    }
+  };
+
   React.useEffect(() => {
-    const fetchDashboard = async () => {
-      try {
-        setIsLoading(true);
-        const token = localStorage.getItem('token') || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY5YzdiZTZhYmJlOTJlYjYwMGYwMmQxNiIsImVtYWlsIjoiYWRtaW5AYWRtaW4uY29tIiwibW9iaWxlIjoiOTk5OTk5OTk5OSIsInJvbGUiOiJzdXBlci1hZG1pbiIsImlhdCI6MTc3NTA0OTExNywiZXhwIjoxODA2NTg1MTE3fQ.5KJmXJwaVefWhnc97EqtArkA1z7ZOhsJwA9fbyRVPdQ';
-        
-        const response = await fetch(globalThis.__LEGACY_BACKEND_ORIGIN__ + '/api/v1/admin/owner-management/dashboard', {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        });
-        
-        const resData = await response.json();
-        if (response.ok && resData.success) {
-          setData(resData.data);
-        } else {
-          setError(resData.message || 'Failed to fetch dashboard');
-        }
-      } catch (err) {
-        setError('Network error');
-      } finally {
-        setIsLoading(false);
-      }
-    };
     fetchDashboard();
   }, []);
+
+  useAdminAutoRefresh(() => fetchDashboard({ silent: true }), {
+    topics: [ADMIN_TOPICS.drivers, ADMIN_TOPICS.withdrawals],
+    intervalMs: 30000,
+  });
 
   if (isLoading) {
     return (
@@ -115,6 +115,10 @@ const OwnerDashboard = () => {
     <div className="min-h-screen bg-slate-50">
       <div className="px-4 py-2 lg:px-6 lg:py-2">
         <AdminPageHeader module="Owner Management" page="Owner Dashboard" title="Owner Dashboard" />
+
+        {error ? (
+          <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-600">{error}</div>
+        ) : null}
 
         {/* Stats Grid */}
         <div className="space-y-4 animate-in fade-in duration-500">

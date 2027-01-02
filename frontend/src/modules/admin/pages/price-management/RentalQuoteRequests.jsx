@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
   Clock3,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { adminService } from '../../services/adminService';
+import { ADMIN_TOPICS, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 
 const inputClass =
   'w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition-all focus:border-indigo-300 focus:ring-4 focus:ring-indigo-100/60';
@@ -60,6 +61,23 @@ const RentalQuoteRequests = () => {
     };
   }, []);
 
+  // Requests the admin has edited but not saved yet; a background refresh keeps
+  // their local copy so typed status, amount and note are not overwritten.
+  const editedIdsRef = useRef(new Set());
+
+  useAdminAutoRefresh(async () => {
+    const response = await adminService.getRentalQuoteRequests();
+    const fresh = normalizeArray(response);
+    setItems((current) => {
+      if (editedIdsRef.current.size === 0) return fresh;
+      const localById = new Map(current.map((item) => [String(item.id || item._id), item]));
+      return fresh.map((item) => {
+        const id = String(item.id || item._id);
+        return editedIdsRef.current.has(id) && localById.has(id) ? localById.get(id) : item;
+      });
+    });
+  }, { topics: [ADMIN_TOPICS.rentals] });
+
   const counts = useMemo(
     () => ({
       open: items.filter((item) => ['pending', 'reviewing'].includes(String(item.status || '').toLowerCase())).length,
@@ -68,7 +86,9 @@ const RentalQuoteRequests = () => {
     [items],
   );
 
-  const updateLocal = (id, patch) => {
+  const updateLocal = (id, patch, { edited = true } = {}) => {
+    if (edited) editedIdsRef.current.add(String(id));
+    else editedIdsRef.current.delete(String(id));
     setItems((current) =>
       current.map((item) => (String(item.id || item._id) === String(id) ? { ...item, ...patch } : item)),
     );
@@ -97,7 +117,7 @@ const RentalQuoteRequests = () => {
         adminNote: note,
       });
       const payload = updated?.data?.data || updated?.data || updated;
-      updateLocal(id, payload);
+      updateLocal(id, payload, { edited: false });
       toast.success(item.status === 'quoted' ? 'Quote shared successfully' : 'Quote request updated');
     } catch (error) {
       toast.error(error?.message || 'Could not update rental quote request.');

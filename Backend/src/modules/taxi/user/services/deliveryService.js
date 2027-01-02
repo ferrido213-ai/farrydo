@@ -15,6 +15,7 @@ import {
   getRideDetails,
   getRideRoom,
   listRideHistoryForIdentity,
+  normalizeAdditionalPickups,
   serializeRideRealtime,
 } from '../../services/rideService.js';
 
@@ -172,8 +173,11 @@ const assertIntracityDelivery = async (pickupCoords, dropCoords) => {
 ///
 /// Falls back rather than refusing: a routing outage should cost accuracy,
 /// never the ability to send a parcel.
-const resolveDeliveryDistance = async (pickupCoords, dropCoords) => {
-  const route = await resolveRouteCached({ origin: pickupCoords, destination: dropCoords })
+const resolveDeliveryDistance = async (pickupCoords, dropCoords, stopCoords = []) => {
+  // One Directions/OSRM call covers the whole chain pickup -> stop1 -> ... -> drop
+  // (resolveRouteCached sums the legs), so a multi-pickup parcel is priced on
+  // its real driven route for a single routing call.
+  const route = await resolveRouteCached({ origin: pickupCoords, destination: dropCoords, stops: stopCoords })
     .catch(() => null);
 
   if (route?.distanceMeters > 0) {
@@ -184,8 +188,14 @@ const resolveDeliveryDistance = async (pickupCoords, dropCoords) => {
     };
   }
 
+  // Fallback: sum the straight-line distance of each leg in the same order.
+  const points = [pickupCoords, ...stopCoords, dropCoords];
+  let straightKm = 0;
+  for (let i = 0; i < points.length - 1; i += 1) {
+    straightKm += calculateDistanceKm(points[i], points[i + 1]);
+  }
   return {
-    distanceKm: calculateDistanceKm(pickupCoords, dropCoords),
+    distanceKm: straightKm,
     durationMinutes: 0,
     source: 'straight_line',
   };
@@ -193,12 +203,32 @@ const resolveDeliveryDistance = async (pickupCoords, dropCoords) => {
 
 /// The fare for one parcel: the tariff for the zone it is picked up in, over
 /// the distance resolveDeliveryDistance found.
-const computeDeliveryFareBreakdown = ({ tariff = {}, distanceKm: tripKm = 0 }) => {
+/// Fallback Fast Delivery charge for a vehicle whose pricing predates the admin
+/// field. The real charge is per-vehicle — delivery_distance_pricing.fast_delivery_charge,
+/// set in Admin -> Vehicle Types -> Delivery Distance Based Charges.
+const DEFAULT_FAST_DELIVERY_CHARGE = 40;
+
+/// The Fast Delivery surcharge configured for this vehicle, or the default when
+/// the field has never been set. An explicit 0 means the admin turned it off.
+const fastDeliveryChargeFor = (vehicle) => {
+  const raw = vehicle?.delivery_distance_pricing?.fast_delivery_charge;
+  const value = raw === undefined || raw === null ? DEFAULT_FAST_DELIVERY_CHARGE : Number(raw);
+  return Math.max(0, Number.isFinite(value) ? value : DEFAULT_FAST_DELIVERY_CHARGE);
+};
+
+const computeDeliveryFareBreakdown = ({ tariff = {}, distanceKm: tripKm = 0, extraPickupCount = 0, urgent = false, urgentCharge = 0 }) => {
   // Reported by both branches — priced and unpriced — since the quote screen
   // shows the distance even when the vehicle has no fare configured.
   const distanceKm = Math.max(0, Number(tripKm) || 0);
   const baseDistance = Math.max(0, Number(tariff.baseDistanceKm || 0));
   const serviceTaxPercentage = Math.max(0, Number(tariff.serviceTaxPercentage || 0));
+  // Multi-pickup: a flat fee per EXTRA pickup beyond the first.
+  const extraPickups = Math.max(0, Math.round(Number(extraPickupCount) || 0));
+  const extraPickupFee = Math.max(0, Number(tariff.extraPickupFee || 0));
+  const extraPickupTotal = extraPickupFee * extraPickups;
+  // Urgent Delivery: a flat fee on top, added after tax so the rider pays
+  // exactly this amount extra. Only applied when the vehicle is actually priced.
+  const urgentFee = urgent ? Math.max(0, Number(urgentCharge) || 0) : 0;
 
   if (!tariff.enabled) {
     return {
@@ -208,22 +238,32 @@ const computeDeliveryFareBreakdown = ({ tariff = {}, distanceKm: tripKm = 0 }) =
       serviceTaxAmount: 0,
       distanceKm: roundCurrency(distanceKm),
       baseDistanceKm: roundCurrency(baseDistance),
+      extraPickupCount: extraPickups,
+      extraPickupFee: roundCurrency(extraPickupFee),
+      extraPickupTotal: roundCurrency(extraPickupTotal),
+      urgent: false,
+      urgentFee: 0,
     };
   }
 
   const basePrice = Math.max(0, Number(tariff.basePrice || 0));
   const distancePrice = Math.max(0, Number(tariff.pricePerKm || 0));
   const extraDistanceKm = Math.max(distanceKm - baseDistance, 0);
-  const subtotal = basePrice + extraDistanceKm * distancePrice;
+  const subtotal = basePrice + extraDistanceKm * distancePrice + extraPickupTotal;
   const serviceTaxAmount = (subtotal * serviceTaxPercentage) / 100;
 
   return {
-    total: roundCurrency(subtotal + serviceTaxAmount),
+    total: roundCurrency(subtotal + serviceTaxAmount + urgentFee),
     subtotal: roundCurrency(subtotal),
     serviceTaxPercentage: roundCurrency(serviceTaxPercentage),
     serviceTaxAmount: roundCurrency(serviceTaxAmount),
     distanceKm: roundCurrency(distanceKm),
     baseDistanceKm: roundCurrency(baseDistance),
+    extraPickupCount: extraPickups,
+    extraPickupFee: roundCurrency(extraPickupFee),
+    extraPickupTotal: roundCurrency(extraPickupTotal),
+    urgent: urgentFee > 0,
+    urgentFee: roundCurrency(urgentFee),
   };
 };
 
@@ -252,19 +292,29 @@ export const createDeliveryRecord = async ({
   vehicleIconUrl,
   paymentMethod,
   parcel,
+  additionalPickups,
+  urgent,
 }) => {
   await ensureDeliveryVehicleAllowed({ vehicleTypeId, parcel });
   const pickupCoords = normalizePoint(pickup, 'pickup');
   const dropCoords = normalizePoint(drop, 'drop');
+  const pickups = normalizeAdditionalPickups(additionalPickups);
+  const stopCoords = pickups.map((p) => normalizePoint({ lat: p.lat, lng: p.lng }, 'pickup'));
   const pricingZone = await assertIntracityDelivery(pickupCoords, dropCoords);
   const vehicle = vehicleTypeId
     ? await Vehicle.findById(vehicleTypeId).select('delivery_distance_pricing service_tax').lean()
     : null;
   const [tariff, distance] = await Promise.all([
     resolveDeliveryTariff({ vehicle, zone: pricingZone }),
-    resolveDeliveryDistance(pickupCoords, dropCoords),
+    resolveDeliveryDistance(pickupCoords, dropCoords, stopCoords),
   ]);
-  const fareBreakdown = computeDeliveryFareBreakdown({ tariff, distanceKm: distance.distanceKm });
+  const fareBreakdown = computeDeliveryFareBreakdown({
+    tariff,
+    distanceKm: distance.distanceKm,
+    extraPickupCount: pickups.length,
+    urgent,
+    urgentCharge: fastDeliveryChargeFor(vehicle),
+  });
 
   // The server's price is the only one a parcel books at. This used to fall
   // back to whatever `fare` the app sent whenever the server could not price
@@ -296,7 +346,7 @@ export const createDeliveryRecord = async ({
     paymentMethod,
     transport_type: 'delivery',
     serviceType: 'parcel',
-    parcel,
+    parcel: { ...(parcel || {}), additionalPickups: pickups, urgent: !!urgent },
   });
 
   // Waiting at the pickup is charged on the same tariff as the fare, and locked
@@ -340,7 +390,7 @@ export const createDeliveryRecord = async ({
 /// uses to set the charged fare, so what the rider is quoted here is always
 /// what the booking actually charges — nothing here is recomputed differently
 /// between the two call sites.
-export const getDeliveryQuote = async ({ vehicleTypeId, pickup, drop, parcel }) => {
+export const getDeliveryQuote = async ({ vehicleTypeId, pickup, drop, parcel, additionalPickups, urgent }) => {
   if (!vehicleTypeId) {
     throw new ApiError(400, 'vehicleTypeId is required');
   }
@@ -349,6 +399,8 @@ export const getDeliveryQuote = async ({ vehicleTypeId, pickup, drop, parcel }) 
 
   const pickupCoords = normalizePoint(pickup, 'pickup');
   const dropCoords = normalizePoint(drop, 'drop');
+  const pickups = normalizeAdditionalPickups(additionalPickups);
+  const stopCoords = pickups.map((p) => normalizePoint({ lat: p.lat, lng: p.lng }, 'pickup'));
   // Checked here as well as at booking: a quote that a booking then refuses is
   // worse than refusing up front. It also names the zone the tariff comes from.
   const pricingZone = await assertIntracityDelivery(pickupCoords, dropCoords);
@@ -362,9 +414,15 @@ export const getDeliveryQuote = async ({ vehicleTypeId, pickup, drop, parcel }) 
 
   const [tariff, distance] = await Promise.all([
     resolveDeliveryTariff({ vehicle, zone: pricingZone }),
-    resolveDeliveryDistance(pickupCoords, dropCoords),
+    resolveDeliveryDistance(pickupCoords, dropCoords, stopCoords),
   ]);
-  const fareBreakdown = computeDeliveryFareBreakdown({ tariff, distanceKm: distance.distanceKm });
+  const fareBreakdown = computeDeliveryFareBreakdown({
+    tariff,
+    distanceKm: distance.distanceKm,
+    extraPickupCount: pickups.length,
+    urgent,
+    urgentCharge: fastDeliveryChargeFor(vehicle),
+  });
 
   return {
     vehicleTypeId: String(vehicleTypeId),

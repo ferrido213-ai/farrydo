@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Filter, MoreVertical, Search, Loader2, ChevronRight, CheckCircle, MapPin, XCircle, Eye, UserPlus, FileText, User, Truck, CreditCard, X } from 'lucide-react';
 import { adminService } from '../../services/adminService';
+import { ADMIN_TOPICS, useAdminAutoRefresh } from '../../utils/adminLiveRefresh';
 import toast from 'react-hot-toast';
 import { useSearchParams } from 'react-router-dom';
 
@@ -222,10 +223,17 @@ const Ongoing = () => {
     }
   }, [rows, trackRideId]);
 
-  const loadRows = React.useCallback(async () => {
+  // Only the newest load may write rows: a background refresh that returns
+  // after the admin switched tab or filter must not overwrite the new list.
+  const loadSeqRef = useRef(0);
+  const loadRows = React.useCallback(async ({ silent = false } = {}) => {
+    // A background refresh never cancels a visible load; it only yields to one.
+    const seq = silent ? loadSeqRef.current : ++loadSeqRef.current;
     let active = true;
-    setLoading(true);
-    setError('');
+    if (!silent) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const response = await adminService.getOngoingRides({
         limit,
@@ -234,15 +242,16 @@ const Ongoing = () => {
         ...activeFilters
       });
       const data = response?.data?.data || response?.data || response;
-      if (!active) return;
+      if (!active || seq !== loadSeqRef.current) return;
       setRows(data?.results || []);
     } catch (err) {
-      if (active) {
+      // A failed background refresh keeps the rides already on screen.
+      if (active && !silent && seq === loadSeqRef.current) {
         setError(err?.message || 'Failed to load ongoing rides');
         setRows([]);
       }
     } finally {
-      if (active) setLoading(false);
+      if (active && !silent && seq === loadSeqRef.current) setLoading(false);
     }
     return () => { active = false; };
   }, [activeTab, limit, search, activeFilters]);
@@ -251,6 +260,11 @@ const Ongoing = () => {
     const cleanup = loadRows();
     return () => { if(typeof cleanup === 'function') cleanup(); };
   }, [loadRows]);
+
+  useAdminAutoRefresh(() => loadRows({ silent: true }), {
+    topics: [ADMIN_TOPICS.trips, ADMIN_TOPICS.sos],
+    intervalMs: 10000,
+  });
 
   const handleDelete = async (request) => {
     const confirmed = window.confirm(`Delete request ${request.requestId}? This will remove it for both rider and driver.`);

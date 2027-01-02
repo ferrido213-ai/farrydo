@@ -417,7 +417,6 @@ const SetPrices = ({ mode }) => {
     
     const numericFields = [
       { name: 'Admin Commission From Driver', val: formData.admin_commission_from_driver },
-      { name: 'Admin Commission From Owner', val: formData.admin_commission_for_owner },
       { name: 'Service Tax', val: formData.service_tax },
       { name: 'Base Price', val: formData.base_price },
       { name: 'Base Distance', val: formData.base_distance },
@@ -496,27 +495,35 @@ const SetPrices = ({ mode }) => {
       return;
     }
 
-    try {
-      const responses = await Promise.all(groupedIds.map((id) => adminService.deleteSetPrice(id)));
-      const hasFailure = responses.some((response) => !response?.data?.success);
-      if (!hasFailure) {
-        setPrizes((previous) =>
-          previous.filter((item) => {
-            const itemIds = Array.isArray(item?.grouped_ids) && item.grouped_ids.length > 0
-              ? item.grouped_ids
-              : [item?.id || item?._id || ''].filter(Boolean);
-            return !itemIds.some((id) => groupedIds.includes(String(id)));
-          }),
-        );
-        fetchInitialData();
-        return;
-      }
+    // A request that resolves has deleted its rule. The response body is already
+    // unwrapped by the axios interceptor, so it must not be read for `success`.
+    // A rule that is already gone counts as deleted too.
+    const results = await Promise.allSettled(groupedIds.map((id) => adminService.deleteSetPrice(id)));
+    const failures = results
+      .filter((result) => result.status === 'rejected')
+      .map((result) => result.reason)
+      .filter((reason) => !(reason?.status === 404 && reason?.message === 'Set Price not found'));
 
-      alert('Failed to delete one or more grouped pricing rules.');
-    } catch (error) {
-      console.error('Delete set price error:', error);
-      alert(error?.response?.data?.message || 'Failed to delete pricing rule.');
+    if (failures.length === 0) {
+      setPrizes((previous) =>
+        previous.filter((item) => {
+          const itemIds = Array.isArray(item?.grouped_ids) && item.grouped_ids.length > 0
+            ? item.grouped_ids
+            : [item?.id || item?._id || ''].filter(Boolean);
+          return !itemIds.some((id) => groupedIds.includes(String(id)));
+        }),
+      );
+      alert('Pricing rule deleted successfully.');
+    } else {
+      console.error('Delete set price error:', failures);
+      const reason = failures[0]?.message || 'Failed to delete pricing rule.';
+      alert(groupedIds.length > 1
+        ? `${failures.length} of ${groupedIds.length} grouped pricing rules could not be deleted. ${reason}`
+        : reason);
     }
+
+    // Always reload, so a partial delete shows what is really left.
+    fetchInitialData();
   };
 
   return (
@@ -908,16 +915,6 @@ const SetPrices = ({ mode }) => {
                               <option value="2">Fixed</option>
                            </select>
                            <input type="number" min="0" required className={inputClass + " py-1"} value={formData.admin_commission_from_driver} onChange={e => setFormData(p=>({...p, admin_commission_from_driver: clampNonNegativeInput('admin_commission_from_driver', e.target.value)}))} />
-                        </div>
-                     </div>
-                     <div>
-                        <label className={labelClass}>Admin Comm. (Owner) <span className="text-rose-500">*</span></label>
-                        <div className="flex gap-1">
-                           <select className={inputClass + " w-20 py-1"} value={formData.admin_commission_type_for_owner} onChange={e => setFormData(p=>({...p, admin_commission_type_for_owner: e.target.value}))}>
-                              <option value="1">%</option>
-                              <option value="2">Fixed</option>
-                           </select>
-                           <input type="number" min="0" required className={inputClass + " py-1"} value={formData.admin_commission_for_owner} onChange={e => setFormData(p=>({...p, admin_commission_for_owner: clampNonNegativeInput('admin_commission_for_owner', e.target.value)}))} />
                         </div>
                      </div>
                      <div>

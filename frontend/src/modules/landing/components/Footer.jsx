@@ -30,13 +30,13 @@ const Footer = ({ setActiveTab }) => {
 
             <div className="footer-contacts">
               <div className="contact-item">
-                <Phone size={16} color="#F7941D" />
+                <Phone size={16} color="#FF7000" />
                 <span>
                   Call us: <strong>{CONTACT.tollFree}</strong>
                 </span>
               </div>
               <div className="contact-item">
-                <MessageCircle size={16} color="#F7941D" />
+                <MessageCircle size={16} color="#FF7000" />
                 <span>
                   WhatsApp:{' '}
                   <a href={waLink()} target="_blank" rel="noreferrer" className="footer-inline-link">
@@ -45,7 +45,7 @@ const Footer = ({ setActiveTab }) => {
                 </span>
               </div>
               <div className="contact-item">
-                <Mail size={16} color="#F7941D" />
+                <Mail size={16} color="#FF7000" />
                 <span>
                   Email:{' '}
                   <a href={`mailto:${CONTACT.email}`} className="footer-inline-link">
@@ -54,7 +54,7 @@ const Footer = ({ setActiveTab }) => {
                 </span>
               </div>
               <div className="contact-item">
-                <MapPin size={16} color="#F7941D" />
+                <MapPin size={16} color="#FF7000" />
                 <span>Office: {CONTACT.address}</span>
               </div>
             </div>
@@ -114,7 +114,7 @@ const Footer = ({ setActiveTab }) => {
                 const PillIcon = index === 0 ? ShieldCheck : Clock;
                 return (
                   <div className="trust-pill" key={index}>
-                    <PillIcon size={14} color="#F7941D" />
+                    <PillIcon size={14} color="#FF7000" />
                     <span>{pill.label}</span>
                   </div>
                 );
@@ -127,7 +127,7 @@ const Footer = ({ setActiveTab }) => {
           <span className="footer-cities-label">Now Live In:</span>
           {LAUNCH_CITIES.map((c) => (
             <span key={c.name} className="footer-city-pill">
-              <MapPin size={12} color="#F7941D" /> {c.name}
+              <MapPin size={12} color="#FF7000" /> {c.name}
             </span>
           ))}
         </div>
@@ -153,7 +153,7 @@ const Footer = ({ setActiveTab }) => {
       <style>{`
         .zicab-landing {
           .footer-container {
-            background-color: #07152B;
+            background-color: #00133A;
             color: #94A3B8;
             padding-top: 60px;
             padding-bottom: 24px;
@@ -188,7 +188,7 @@ const Footer = ({ setActiveTab }) => {
           }
 
           .footer-inline-link:hover {
-            color: #F7941D;
+            color: #FF7000;
           }
 
           .footer-cities {
@@ -209,8 +209,8 @@ const Footer = ({ setActiveTab }) => {
             display: inline-flex;
             align-items: center;
             gap: 5px;
-            background: rgba(247, 148, 29, 0.1);
-            border: 1px solid rgba(247, 148, 29, 0.3);
+            background: rgba(255, 112, 0, 0.1);
+            border: 1px solid rgba(255, 112, 0, 0.3);
             color: #CBD5E1;
             font-size: 12.5px;
             font-weight: 500;
@@ -228,12 +228,12 @@ const Footer = ({ setActiveTab }) => {
           .footer-logo .logo-cab {
             font-size: 28px;
             font-weight: 800;
-            color: #F7941D;
+            color: #FF7000;
             font-style: italic;
           }
 
           .footer-tagline {
-            color: #F7941D;
+            color: #FF7000;
             font-size: 12.5px;
             font-weight: 500;
           }
@@ -278,7 +278,7 @@ const Footer = ({ setActiveTab }) => {
             bottom: -6px;
             width: 24px;
             height: 2px;
-            background-color: #F7941D;
+            background-color: #FF7000;
             border-radius: 2px;
           }
 
@@ -302,7 +302,7 @@ const Footer = ({ setActiveTab }) => {
           }
 
           .footer-links button:hover {
-            color: #F7941D;
+            color: #FF7000;
             padding-left: 4px;
           }
 
@@ -328,8 +328,8 @@ const Footer = ({ setActiveTab }) => {
           }
 
           .app-badge:hover {
-            background: rgba(247, 148, 29, 0.15);
-            border-color: #F7941D;
+            background: rgba(255, 112, 0, 0.15);
+            border-color: #FF7000;
           }
 
           .app-badge-title {
@@ -356,7 +356,7 @@ const Footer = ({ setActiveTab }) => {
             display: flex;
             align-items: center;
             gap: 6px;
-            background: rgba(11, 31, 58, 0.8);
+            background: rgba(0, 27, 73, 0.8);
             padding: 6px 12px;
             border-radius: 20px;
             font-size: 11.5px;
@@ -384,7 +384,7 @@ const Footer = ({ setActiveTab }) => {
           }
 
           .footer-bottom-links a:hover {
-            color: #F7941D;
+            color: #FF7000;
           }
 
           @media (max-width: 992px) {

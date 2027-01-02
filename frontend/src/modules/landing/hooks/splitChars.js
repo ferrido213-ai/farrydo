@@ -18,6 +18,13 @@ export default function splitChars(elements) {
     }
 
     const text = el.textContent;
+
+    // Hindi and Gujarati letters join up; one span each would break the word.
+    if (/[\u0900-\u097F\u0A80-\u0AFF]/.test(text)) {
+      out.push(el);
+      return;
+    }
+
     el.setAttribute('aria-label', text);
     el.textContent = '';
 
