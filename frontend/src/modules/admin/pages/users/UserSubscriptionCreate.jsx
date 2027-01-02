@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Car, ChevronRight, IndianRupee, Loader2, Plus, Ticket } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Car, ChevronRight, IndianRupee, Loader2, Plus, Save, Ticket } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { adminService } from '../../services/adminService';
 
@@ -8,6 +8,9 @@ const inputClass = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm f
 
 const UserSubscriptionCreate = () => {
   const navigate = useNavigate();
+  const { id: planId } = useParams();
+  const isEditing = Boolean(planId);
+  const [loadingPlan, setLoadingPlan] = useState(isEditing);
   const [saving, setSaving] = useState(false);
   const [vehicleTypes, setVehicleTypes] = useState([]);
   const [formData, setFormData] = useState({
@@ -36,6 +39,37 @@ const UserSubscriptionCreate = () => {
     loadVehicles();
   }, []);
 
+  useEffect(() => {
+    if (!planId) return;
+
+    const loadPlan = async () => {
+      try {
+        const response = await adminService.getUserSubscriptionPlans();
+        const plan = (response?.data?.results || []).find((item) => item._id === planId);
+        if (!plan) throw new Error('Subscription plan not found');
+
+        const vehicle = plan.vehicle_type_id;
+        setFormData({
+          name: plan.name || '',
+          description: plan.description || '',
+          amount: plan.amount ?? '',
+          duration: plan.duration ?? '',
+          transport_type: plan.transport_type || 'taxi',
+          vehicle_type_id: vehicle?._id || vehicle || '',
+          benefit_type: plan.benefit_type === 'unlimited' ? 'unlimited' : 'limited',
+          ride_limit: plan.ride_limit || '',
+          how_it_works: plan.how_it_works || '',
+        });
+        setLoadingPlan(false);
+      } catch (error) {
+        toast.error(error?.message || 'Failed to load subscription plan');
+        navigate('/admin/users/subscriptions');
+      }
+    };
+
+    loadPlan();
+  }, [planId, navigate]);
+
   const handleSave = async () => {
     if (!formData.name || !formData.amount || !formData.duration || !formData.vehicle_type_id) {
       toast.error('Please complete all required fields');
@@ -53,11 +87,13 @@ const UserSubscriptionCreate = () => {
         ...formData,
         ride_limit: formData.benefit_type === 'unlimited' ? 0 : Number(formData.ride_limit || 0),
       };
-      const response = await adminService.createUserSubscriptionPlan(payload);
-      toast.success(response?.message || 'Customer subscription created');
+      const response = isEditing
+        ? await adminService.updateUserSubscriptionPlan(planId, payload)
+        : await adminService.createUserSubscriptionPlan(payload);
+      toast.success(response?.message || (isEditing ? 'Customer subscription updated' : 'Customer subscription created'));
       navigate('/admin/users/subscriptions');
     } catch (error) {
-      toast.error(error?.message || 'Failed to create subscription');
+      toast.error(error?.message || (isEditing ? 'Failed to update subscription' : 'Failed to create subscription'));
     } finally {
       setSaving(false);
     }
@@ -72,9 +108,9 @@ const UserSubscriptionCreate = () => {
             <ChevronRight size={12} />
             <Link to="/admin/users/subscriptions" className="hover:text-gray-700">Subscription Management</Link>
             <ChevronRight size={12} />
-            <span className="text-gray-700">Create</span>
+            <span className="text-gray-700">{isEditing ? 'Edit' : 'Create'}</span>
           </div>
-          <h1 className="text-xl font-bold text-gray-900">Create Customer Subscription</h1>
+          <h1 className="text-xl font-bold text-gray-900">{isEditing ? 'Edit' : 'Create'} Customer Subscription</h1>
         </div>
         <button
           type="button"
@@ -94,7 +130,7 @@ const UserSubscriptionCreate = () => {
             </div>
             <div>
               <h2 className="text-sm font-bold text-gray-900">Subscription Details</h2>
-              <p className="text-xs font-medium text-gray-500">Create a ride plan customers can buy from the app.</p>
+              <p className="text-xs font-medium text-gray-500">{isEditing ? 'Changes apply to new purchases. Passes already bought stay the same.' : 'Create a ride plan customers can buy from the app.'}</p>
             </div>
           </div>
 
@@ -153,11 +189,11 @@ const UserSubscriptionCreate = () => {
           <button
             type="button"
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || loadingPlan}
             className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-yellow-400 px-4 py-3 text-sm font-bold text-black transition hover:bg-yellow-500 disabled:opacity-50"
           >
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus size={16} />}
-            Save Subscription
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : (isEditing ? <Save size={16} /> : <Plus size={16} />)}
+            {isEditing ? 'Save Changes' : 'Save Subscription'}
           </button>
           <div className="mt-6 rounded-xl bg-gray-50 p-4 border border-gray-100">
             <div className="flex items-center gap-2 text-sm font-bold text-gray-700">

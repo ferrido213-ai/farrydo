@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronRight, Loader2, Plus, Search, Ticket } from 'lucide-react';
+import { ChevronRight, Loader2, Pencil, Plus, Search, Ticket, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { adminService } from '../../services/adminService';
@@ -9,6 +9,7 @@ const UserSubscriptions = () => {
   const [loading, setLoading] = useState(true);
   const [plans, setPlans] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [deletingId, setDeletingId] = useState('');
 
   useEffect(() => {
     const load = async () => {
@@ -26,8 +27,26 @@ const UserSubscriptions = () => {
     load();
   }, []);
 
+  const deletePlan = async (plan) => {
+    const confirmed = window.confirm(
+      `Delete "${plan.name}"? Customers will not be able to buy it any more. Customers who already bought it keep their pass.`,
+    );
+    if (!confirmed) return;
+
+    try {
+      setDeletingId(plan._id);
+      await adminService.deleteUserSubscriptionPlan(plan._id);
+      setPlans((previous) => previous.filter((item) => item._id !== plan._id));
+      toast.success('Subscription plan deleted');
+    } catch (error) {
+      toast.error(error?.message || 'Failed to delete subscription plan');
+    } finally {
+      setDeletingId('');
+    }
+  };
+
   const filteredPlans = plans.filter((item) =>
-    `${item.name || ''} ${item.vehicle_type?.name || ''}`.toLowerCase().includes(searchTerm.toLowerCase()),
+    `${item.name || ''} ${item.vehicle_type_id?.name || ''}`.toLowerCase().includes(searchTerm.toLowerCase()),
   );
 
   return (
@@ -78,6 +97,7 @@ const UserSubscriptions = () => {
                   <th className="px-4 py-3">Benefit</th>
                   <th className="px-4 py-3">Duration</th>
                   <th className="px-4 py-3">Price</th>
+                  <th className="px-4 py-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -94,12 +114,33 @@ const UserSubscriptions = () => {
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-sm font-medium text-gray-600">{item.vehicle_type?.name || 'N/A'}</td>
+                    <td className="px-4 py-3 text-sm font-medium text-gray-600">{item.vehicle_type_id?.name || 'N/A'}</td>
                     <td className="px-4 py-3 text-sm font-medium text-gray-600">
                       {item.benefit_type === 'unlimited' ? 'Unlimited rides' : `${item.ride_limit} rides`}
                     </td>
                     <td className="px-4 py-3 text-sm font-medium text-gray-600">{item.duration} days</td>
                     <td className="px-4 py-3 text-sm font-bold text-gray-900">₹{Number(item.amount || 0).toFixed(2)}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/admin/users/subscriptions/${item._id}/edit`)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-bold text-gray-700 hover:bg-gray-50"
+                        >
+                          <Pencil size={14} />
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deletePlan(item)}
+                          disabled={deletingId === item._id}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                        >
+                          <Trash2 size={14} />
+                          Delete
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>

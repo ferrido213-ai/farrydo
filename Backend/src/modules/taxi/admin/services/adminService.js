@@ -6109,6 +6109,59 @@ export const createCustomerSubscriptionPlan = async (payload = {}) => {
   return plan.toObject();
 };
 
+// A bought pass keeps its own copy of the plan (name, price, dates, ride
+// limit), so changing or deleting a plan only affects later purchases.
+export const updateCustomerSubscriptionPlan = async (id, payload = {}) => {
+  if (!mongoose.Types.ObjectId.isValid(id)) throw new ApiError(404, 'Subscription plan not found');
+
+  const plan = await SubscriptionPlan.findOne({ _id: id, audience: 'user' });
+  if (!plan) throw new ApiError(404, 'Subscription plan not found');
+
+  const wholeNumber = (value, message) => {
+    const number = Number(value);
+    if (!Number.isInteger(number) || number < 1) throw new ApiError(400, message);
+    return number;
+  };
+
+  if (payload.name !== undefined) {
+    plan.name = String(payload.name || '').trim();
+    if (!plan.name) throw new ApiError(400, 'Subscription name is required');
+  }
+  if (payload.vehicle_type_id !== undefined) {
+    if (!mongoose.Types.ObjectId.isValid(payload.vehicle_type_id || '')) {
+      throw new ApiError(400, 'Valid vehicle type is required');
+    }
+    plan.vehicle_type_id = payload.vehicle_type_id;
+  }
+  if (payload.amount !== undefined) {
+    const amount = Number(payload.amount);
+    if (!Number.isFinite(amount) || amount <= 0) throw new ApiError(400, 'Price must be greater than zero');
+    plan.amount = amount;
+  }
+  if (payload.duration !== undefined) plan.duration = wholeNumber(payload.duration, 'Duration must be at least 1 day');
+  if (payload.benefit_type !== undefined) {
+    plan.benefit_type = String(payload.benefit_type).trim().toLowerCase() === 'unlimited' ? 'unlimited' : 'limited';
+  }
+  if (plan.benefit_type === 'unlimited') {
+    plan.ride_limit = 0;
+  } else if (payload.ride_limit !== undefined || !plan.ride_limit) {
+    plan.ride_limit = wholeNumber(payload.ride_limit, 'Ride limit must be at least 1');
+  }
+  if (payload.description !== undefined) plan.description = String(payload.description || '').trim();
+  if (payload.how_it_works !== undefined) plan.how_it_works = String(payload.how_it_works || '').trim();
+
+  await plan.save();
+  return plan.toObject();
+};
+
+export const deleteCustomerSubscriptionPlan = async (id) => {
+  const plan = mongoose.Types.ObjectId.isValid(id)
+    ? await SubscriptionPlan.findOneAndDelete({ _id: id, audience: 'user' }).lean()
+    : null;
+  if (!plan) throw new ApiError(404, 'Subscription plan not found');
+  return plan;
+};
+
 export const listUserSubscriptionsByUserId = async (userId) => {
   const user = await User.findById(userId).lean();
 
